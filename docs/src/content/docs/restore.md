@@ -107,10 +107,10 @@ vykar restore a1b2c3d4 /tmp/restored --pattern '*.pdf'
 
 ## Browse via WebDAV and browser UI (mount)
 
-Browse snapshot contents via a local read-only WebDAV server. The same endpoint also serves a built-in HTML browser UI.
+Browse snapshot contents via a local read-only WebDAV server. The same endpoint also serves a built-in HTML browser UI. By default it binds to an ephemeral port on `127.0.0.1` and prints the assigned URL at startup. Loopback listeners validate `Host` and `Origin` headers to prevent browser DNS-rebinding attacks.
 
 ```bash
-# Serve all snapshots (default: http://127.0.0.1:8080)
+# Serve all snapshots (default: 127.0.0.1:0, ephemeral port printed on startup)
 vykar mount
 
 # Serve a single snapshot

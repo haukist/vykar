@@ -791,3 +791,49 @@ fn test_select_sources_empty_selectors() {
     let result = select_sources(&sources, &[]).unwrap();
     assert!(result.is_empty());
 }
+
+#[test]
+fn inspect_inline_secrets_distinguishes_literal_and_placeholder_secrets() {
+    let with_placeholders = r#"
+encryption:
+  passphrase: "${VYKAR_PASS}"
+repositories:
+  - label: r1
+    url: s3://s3.example.com/b/p
+    secret_access_key: "${AWS_SECRET}"
+    access_token: "${REST_TOK}"
+    encryption:
+      passphrase: ""
+"#;
+    let s1 = inspect_inline_secrets(with_placeholders);
+    assert!(!s1.has_any_secret);
+    assert!(!s1.has_top_level_passphrase);
+    assert!(s1.repo_passphrases.is_empty());
+
+    let with_literals = r#"
+encryption:
+  passphrase: "top-secret"
+repositories:
+  - label: r1
+    url: /tmp/repo1
+    encryption:
+      passphrase: "repo-secret"
+  - label: r2
+    url: http://backup.example.com
+    rest_token: "tok-secret"
+"#;
+    let s2 = inspect_inline_secrets(with_literals);
+    assert!(s2.has_any_secret);
+    assert!(s2.has_top_level_passphrase);
+    assert_eq!(s2.repo_passphrases, vec!["r1"]);
+}
+
+#[test]
+fn permission_mode_check_flags_group_or_world_bits() {
+    assert!(!is_mode_group_or_world_accessible(0o600));
+    assert!(!is_mode_group_or_world_accessible(0o400));
+    assert!(is_mode_group_or_world_accessible(0o640));
+    assert!(is_mode_group_or_world_accessible(0o644));
+    assert!(is_mode_group_or_world_accessible(0o604));
+    assert!(is_mode_group_or_world_accessible(0o660));
+}

@@ -107,6 +107,8 @@ repositories:
 
 Each entry in the `repositories` list accepts the following fields. `url` is the only required one.
 
+> **Secrets in config files:** Prefer `${VAR}` placeholders (or an `env_file` with `chmod 600`) for `secret_access_key` and `access_token`, and prefer `encryption.passcommand` or `VYKAR_PASSPHRASE` over an inline `encryption.passphrase`. On Unix, vykar warns at load time if a config file containing literal secrets or a referenced `env_file` is readable by group or other users.
+
 **Common fields (all backends):**
 
 | Field | Default | Values | Description |
@@ -348,7 +350,7 @@ encryption:
 | Field | Default | Values | Description |
 |-------|---------|--------|-------------|
 | `mode` | `"auto"` | `"auto"`, `"aes256gcm"`, `"chacha20poly1305"` | Encryption algorithm. `auto` benchmarks at init |
-| `passphrase` | — | string (quoted) | Inline passphrase (not recommended for production) |
+| `passphrase` | — | string (quoted) | Inline passphrase (not recommended for production; vykar warns at config load) |
 | `passcommand` | — | string (quoted) | Shell command that prints the passphrase |
 
 Every repository is encrypted; there is no unencrypted mode. A config that says `mode: "none"` anywhere (at the top level or for one repository) fails to load as a whole, naming the repositories that say it, so no repository in that file can be used until the line is removed or changed. A repository created unencrypted by vykar 0.24 or earlier is not opened by this vykar: create a new repository and back up into it; vykar 0.24 can still restore from the old one.

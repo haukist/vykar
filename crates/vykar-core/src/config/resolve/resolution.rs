@@ -65,8 +65,134 @@ pub fn load_and_resolve(path: &Path) -> vykar_types::error::Result<Vec<ResolvedR
         ))
     })?;
 
-    resolve_document(raw)
+    let resolved = resolve_document(raw)?;
+
+    let secrets = inspect_inline_secrets(&contents);
+    if secrets.has_any_secret {
+        warn_if_insecure_permissions(path, "config file");
+    }
+    for env_path in &env_paths {
+        warn_if_insecure_permissions(env_path, "env_file");
+    }
+    if secrets.has_top_level_passphrase {
+        tracing::warn!(
+            "using plaintext encryption.passphrase from config; prefer encryption.passcommand, VYKAR_PASSPHRASE, or ${{VAR}} expansion"
+        );
+    }
+    for repo in &secrets.repo_passphrases {
+        tracing::warn!(
+            %repo,
+            "using plaintext encryption.passphrase from config; prefer encryption.passcommand, VYKAR_PASSPHRASE, or ${{VAR}} expansion"
+        );
+    }
+
+    Ok(resolved)
 }
+
+#[derive(Default)]
+struct InlineSecrets {
+    has_any_secret: bool,
+    has_top_level_passphrase: bool,
+    repo_passphrases: Vec<String>,
+}
+
+fn is_literal_secret(val: Option<&str>) -> bool {
+    val.is_some_and(|s| !s.is_empty() && !super::env::contains_placeholder(s))
+}
+
+/// Inspect raw YAML (before `${VAR}` expansion) for literal inline secrets so
+/// `${VAR}` placeholders do not trigger plaintext passphrase or permission
+/// warnings on the main config file.
+fn inspect_inline_secrets(yaml: &str) -> InlineSecrets {
+    #[derive(serde::Deserialize)]
+    struct Probe {
+        #[serde(default)]
+        encryption: Option<ProbeEncryption>,
+        #[serde(default)]
+        repositories: Vec<ProbeRepo>,
+    }
+    #[derive(serde::Deserialize)]
+    struct ProbeRepo {
+        #[serde(default)]
+        url: Option<String>,
+        #[serde(default)]
+        label: Option<String>,
+        #[serde(default)]
+        secret_access_key: Option<String>,
+        #[serde(default, alias = "rest_token")]
+        access_token: Option<String>,
+        #[serde(default)]
+        encryption: Option<ProbeEncryption>,
+    }
+    #[derive(serde::Deserialize)]
+    struct ProbeEncryption {
+        #[serde(default)]
+        passphrase: Option<String>,
+    }
+
+    let Ok(probe) = crate::config::yaml::from_str::<Probe>(yaml) else {
+        return InlineSecrets::default();
+    };
+
+    let mut out = InlineSecrets::default();
+    if is_literal_secret(
+        probe
+            .encryption
+            .as_ref()
+            .and_then(|e| e.passphrase.as_deref()),
+    ) {
+        out.has_top_level_passphrase = true;
+        out.has_any_secret = true;
+    }
+
+    for (i, repo) in probe.repositories.iter().enumerate() {
+        if is_literal_secret(repo.secret_access_key.as_deref())
+            || is_literal_secret(repo.access_token.as_deref())
+        {
+            out.has_any_secret = true;
+        }
+        if is_literal_secret(
+            repo.encryption
+                .as_ref()
+                .and_then(|e| e.passphrase.as_deref()),
+        ) {
+            out.has_any_secret = true;
+            let name = repo
+                .label
+                .as_deref()
+                .or(repo.url.as_deref())
+                .map_or_else(|| format!("#{}", i + 1), String::from);
+            out.repo_passphrases.push(name);
+        }
+    }
+
+    out
+}
+
+#[cfg(any(unix, test))]
+fn is_mode_group_or_world_accessible(mode: u32) -> bool {
+    (mode & 0o077) != 0
+}
+
+#[cfg(unix)]
+fn warn_if_insecure_permissions(path: &Path, kind: &str) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let Ok(meta) = std::fs::metadata(path) else {
+        return;
+    };
+    let mode = meta.permissions().mode() & 0o777;
+    if is_mode_group_or_world_accessible(mode) {
+        tracing::warn!(
+            path = %path.display(),
+            mode = %format_args!("{mode:04o}"),
+            "{kind} has group/world permissions and may contain secrets; run `chmod 600` to restrict access"
+        );
+    }
+}
+
+#[cfg(not(unix))]
+fn warn_if_insecure_permissions(_path: &Path, _kind: &str) {}
 
 /// `"repository 'x': "` for the repositories whose own `encryption.mode`
 /// is `none`, by label or url, read leniently from `yaml`, with placeholders

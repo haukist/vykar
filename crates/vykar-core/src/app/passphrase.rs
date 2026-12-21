@@ -45,10 +45,18 @@ pub fn configured_passphrase(config: &VykarConfig) -> Result<Option<Zeroizing<St
             .map_err(VykarError::Io)?;
 
         if !output.status.success() {
-            return Err(VykarError::Config(format!(
-                "passcommand failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            )));
+            let detail = match output.status.code() {
+                Some(code) => format!("exit status {code}"),
+                None => "terminated by signal".to_string(),
+            };
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let trimmed = stderr.trim();
+            if !trimmed.is_empty() {
+                let end = trimmed.floor_char_boundary(trimmed.len().min(512));
+                let snippet = trimmed.get(..end).unwrap_or("");
+                tracing::warn!(%detail, stderr = snippet, "passcommand failed");
+            }
+            return Err(VykarError::Config(format!("passcommand failed ({detail})")));
         }
 
         let mut raw = String::from_utf8(output.stdout)

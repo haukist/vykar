@@ -46,6 +46,8 @@ All settings are passed as CLI flags. The authentication token is read from the 
 |----------|----------|-------------|
 | `VYKAR_TOKEN` | Yes | Shared bearer token for authentication |
 
+> **Security boundary:** `VYKAR_TOKEN` is a single shared bearer token for the entire `--data-dir` instance — any client holding it can access and modify every repository stored there (subject to `--append-only`). For untrusted multi-tenant separation, run one `vykar-server` instance (with its own `--data-dir` and `VYKAR_TOKEN`) per trust domain.
+
 ## Start the server
 
 ```bash
@@ -109,7 +111,7 @@ sudo systemctl status vykar-server.service
 
 ## Reverse proxy
 
-`vykar-server` listens on HTTP and expects a reverse proxy to handle TLS. Pack uploads can be up to 512 MiB, so the proxy must allow large request bodies.
+`vykar-server` listens on HTTP and expects a reverse proxy to handle TLS. Pack uploads can be up to 512 MiB, so the proxy must allow large request bodies. Binding `--listen` to a non-loopback address directly logs a startup warning reminding you to terminate TLS at a reverse proxy.
 
 ### Nginx
 
@@ -147,7 +149,7 @@ backup.example.com {
 repositories:
   - label: "server"
     url: "https://backup.example.com"
-    access_token: "some-secret-token"
+    access_token: "${VYKAR_ACCESS_TOKEN}"
 
 encryption:
   mode: "auto"
@@ -155,6 +157,8 @@ encryption:
 sources:
   - "/home/user/documents"
 ```
+
+Keep credentials like `access_token` in environment variables or an `env_file` with `chmod 600` permissions rather than world-readable config files.
 
 All standard repository commands work over REST without changing the CLI workflow. Against a server started with `--append-only`, the ones that remove data are refused — see below.
 

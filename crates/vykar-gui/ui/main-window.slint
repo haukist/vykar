@@ -133,6 +133,8 @@ export component MainWindow inherits Window {
     in-out property <bool> start_at_login: false;
     in-out property <bool> start_in_background: false;
     in-out property <bool> start_in_background_enabled: true;
+    in-out property <bool> check_for_updates: true;
+    in-out property <bool> check_for_updates_enabled: true;
     // Another process holds the scheduler lock; fixed for the process lifetime.
     in-out property <bool> scheduler_external: false;
 
@@ -189,6 +191,7 @@ export component MainWindow inherits Window {
     callback close_window();
     callback start_at_login_toggled(/* checked */ bool);
     callback start_in_background_toggled(/* checked */ bool);
+    callback check_for_updates_toggled(/* checked */ bool);
     callback release-focus();
 
     // Derived: the currently selected RepoInfo (or an empty fallback).
@@ -598,8 +601,11 @@ export component MainWindow inherits Window {
                         start_at_login <=> root.start_at_login;
                         start_in_background <=> root.start_in_background;
                         start_in_background_enabled: root.start_in_background_enabled;
+                        check_for_updates <=> root.check_for_updates;
+                        check_for_updates_enabled: root.check_for_updates_enabled;
                         start_at_login_toggled(c) => { root.start_at_login_toggled(c); }
                         start_in_background_toggled(c) => { root.start_in_background_toggled(c); }
+                        check_for_updates_toggled(c) => { root.check_for_updates_toggled(c); }
                     }
                 }
 

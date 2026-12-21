@@ -252,8 +252,8 @@ pub(crate) enum Commands {
         #[arg(short = 'S', long = "source")]
         source: Vec<String>,
 
-        /// Listen address (default: 127.0.0.1:8080)
-        #[arg(long, default_value = "127.0.0.1:8080")]
+        /// Listen address (default: 127.0.0.1:0, ephemeral port)
+        #[arg(long, default_value = "127.0.0.1:0")]
         address: String,
 
         /// LRU chunk cache size in entries (default: 256)

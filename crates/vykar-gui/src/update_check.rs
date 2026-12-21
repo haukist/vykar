@@ -12,10 +12,31 @@ use std::time::Duration;
 
 const RELEASES_API: &str = "https://api.github.com/repos/borgbase/vykar/releases/latest";
 const RELEASES_FALLBACK_URL: &str = "https://github.com/borgbase/vykar/releases/latest";
+pub(crate) const DISABLE_ENV_VAR: &str = "VYKAR_NO_UPDATE_CHECK";
 
 pub(crate) struct UpdateInfo {
     pub(crate) version: String,
     pub(crate) url: String,
+}
+
+fn is_disabled_env_value(val: Option<&str>) -> bool {
+    let Some(raw) = val else {
+        return false;
+    };
+    let trimmed = raw.trim();
+    !(trimmed.is_empty()
+        || trimmed == "0"
+        || trimmed.eq_ignore_ascii_case("false")
+        || trimmed.eq_ignore_ascii_case("no")
+        || trimmed.eq_ignore_ascii_case("off"))
+}
+
+pub(crate) fn is_disabled_by_env() -> bool {
+    is_disabled_env_value(std::env::var(DISABLE_ENV_VAR).ok().as_deref())
+}
+
+pub(crate) fn should_check(pref_enabled: bool) -> bool {
+    pref_enabled && !is_disabled_by_env()
 }
 
 /// Return `Some(UpdateInfo)` when the latest GitHub release is strictly newer
@@ -221,5 +242,23 @@ mod tests {
         assert!(parse_release(r#"{"tag_name": 42}"#, "0.16.2").is_none());
         // Odd tag that fails version parsing.
         assert!(parse_release(r#"{"tag_name": "latest"}"#, "0.16.2").is_none());
+    }
+
+    #[test]
+    fn disabled_env_value_parsing() {
+        assert!(!is_disabled_env_value(None));
+        assert!(!is_disabled_env_value(Some("")));
+        assert!(!is_disabled_env_value(Some("   ")));
+        assert!(!is_disabled_env_value(Some("0")));
+        assert!(!is_disabled_env_value(Some("false")));
+        assert!(!is_disabled_env_value(Some("FALSE")));
+        assert!(!is_disabled_env_value(Some("no")));
+        assert!(!is_disabled_env_value(Some("off")));
+        assert!(!is_disabled_env_value(Some("OFF")));
+        assert!(is_disabled_env_value(Some("1")));
+        assert!(is_disabled_env_value(Some(" 1 ")));
+        assert!(is_disabled_env_value(Some("true")));
+        assert!(is_disabled_env_value(Some("yes")));
+        assert!(is_disabled_env_value(Some("on")));
     }
 }

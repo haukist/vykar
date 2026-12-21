@@ -39,14 +39,6 @@ pub(crate) fn get_init_passphrase(
     config: &VykarConfig,
     label: Option<&str>,
 ) -> CliResult<Zeroizing<String>> {
-    // `encryption.passphrase` is first in the resolution order, so its presence
-    // means it is the value being used.
-    if config.encryption.passphrase.is_some() {
-        tracing::warn!(
-            "using plaintext encryption.passphrase from config; prefer encryption.passcommand or VYKAR_PASSPHRASE"
-        );
-    }
-
     let suffix = label.map(|l| format!(" for '{l}'")).unwrap_or_default();
     let outcome = resolve_init_passphrase(config, label, None, |stage, _ctx| {
         let text = match stage {

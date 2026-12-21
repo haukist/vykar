@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct GuiState {
@@ -15,6 +16,9 @@ pub struct GuiState {
     /// Whether to start with the window hidden (tray only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_in_background: Option<bool>,
+    /// Whether to check GitHub Releases for updates on startup (defaults to true).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check_for_updates: Option<bool>,
     /// Last selected repository name. Resolved to an index after the repo
     /// model arrives; survives reordering/renaming better than an index.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -23,6 +27,21 @@ pub struct GuiState {
     /// sidebar's source list each time it changes; survives reordering.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_source_label: Option<String>,
+}
+
+/// Live UI preferences shared across the window, event loop, and tray.
+pub(crate) struct AppPrefs {
+    pub start_in_background: AtomicBool,
+    pub check_for_updates: AtomicBool,
+}
+
+impl AppPrefs {
+    pub(crate) fn from_state(state: &GuiState) -> Self {
+        Self {
+            start_in_background: AtomicBool::new(state.start_in_background.unwrap_or(false)),
+            check_for_updates: AtomicBool::new(state.check_for_updates.unwrap_or(true)),
+        }
+    }
 }
 
 fn state_file_path() -> Option<PathBuf> {
@@ -64,12 +83,14 @@ mod tests {
             window_width: Some(1100.0),
             window_height: Some(760.0),
             start_in_background: Some(true),
+            check_for_updates: Some(false),
             last_repo_name: Some("local-backup".into()),
             last_source_label: Some("docs".into()),
         };
         let json = serde_json::to_string(&state).unwrap();
         let restored: GuiState = serde_json::from_str(&json).unwrap();
         assert_eq!(restored.start_in_background, Some(true));
+        assert_eq!(restored.check_for_updates, Some(false));
         assert_eq!(restored.last_repo_name.as_deref(), Some("local-backup"));
         assert_eq!(restored.last_source_label.as_deref(), Some("docs"));
     }
@@ -84,10 +105,17 @@ mod tests {
 
     #[test]
     fn backwards_compat_missing_field() {
-        // Old gui_state.json without start_in_background.
+        use std::sync::atomic::Ordering;
+
+        // Old gui_state.json without start_in_background or check_for_updates.
         let json = r#"{"config_path":"/tmp/vykar.yaml","window_width":1100.0}"#;
         let state: GuiState = serde_json::from_str(json).unwrap();
         assert_eq!(state.start_in_background, None);
+        assert_eq!(state.check_for_updates, None);
         assert_eq!(state.last_source_label, None);
+
+        let prefs = AppPrefs::from_state(&state);
+        assert!(!prefs.start_in_background.load(Ordering::Relaxed));
+        assert!(prefs.check_for_updates.load(Ordering::Relaxed));
     }
 }

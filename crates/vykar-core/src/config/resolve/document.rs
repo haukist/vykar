@@ -10,7 +10,7 @@ use super::super::util::expand_tilde;
 
 /// A single entry in the `repositories:` list.
 /// Contains all `RepositoryConfig` fields plus optional per-repo overrides.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RepositoryEntry {
     /// Repository URL: bare path, `file://`, `s3://`, `s3+http://`, `sftp://`, or `http(s)://`.
@@ -70,6 +70,35 @@ pub struct RepositoryEntry {
     /// Per-repo hooks (optional).
     #[serde(default)]
     pub hooks: Option<HooksConfig>,
+}
+
+impl std::fmt::Debug for RepositoryEntry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RepositoryEntry")
+            .field("url", &self.url)
+            .field("region", &self.region)
+            .field("access_key_id", &self.access_key_id)
+            .field("secret_access_key", &RedactedOpt(&self.secret_access_key))
+            .field("sftp_key", &self.sftp_key)
+            .field("sftp_agent", &self.sftp_agent)
+            .field("sftp_known_hosts", &self.sftp_known_hosts)
+            .field("sftp_timeout", &self.sftp_timeout)
+            .field("access_token", &RedactedOpt(&self.access_token))
+            .field("allow_insecure_http", &self.allow_insecure_http)
+            .field("min_pack_size", &self.min_pack_size)
+            .field("max_pack_size", &self.max_pack_size)
+            .field("label", &self.label)
+            .field("encryption", &self.encryption)
+            .field("compression", &self.compression)
+            .field("retention", &self.retention)
+            .field("retry", &self.retry)
+            .field("s3_soft_delete", &self.s3_soft_delete)
+            .field("s3_conditional_writes", &self.s3_conditional_writes)
+            .field("limits", &self.limits)
+            .field("schedule", &self.schedule)
+            .field("hooks", &self.hooks)
+            .finish()
+    }
 }
 
 impl RepositoryEntry {
@@ -396,5 +425,23 @@ sources:
                 "bare `{word}` should be treated as a string, not a boolean"
             );
         }
+    }
+
+    #[test]
+    fn debug_redacts_secrets_in_repository_entry() {
+        let entry: super::RepositoryEntry = crate::config::yaml::from_str(
+            r#"
+url: s3://s3.example.com/bucket/prefix
+access_key_id: AKIAEXAMPLE
+secret_access_key: ENTRY_SECRET_SENTINEL
+access_token: ENTRY_TOKEN_SENTINEL
+"#,
+        )
+        .unwrap();
+        let dbg = format!("{entry:?}");
+        assert!(dbg.contains("AKIAEXAMPLE"));
+        assert!(dbg.contains("<redacted>"));
+        assert!(!dbg.contains("ENTRY_SECRET_SENTINEL"));
+        assert!(!dbg.contains("ENTRY_TOKEN_SENTINEL"));
     }
 }

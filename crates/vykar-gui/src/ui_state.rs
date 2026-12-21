@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 
 use slint::{ComponentHandle, Model, ModelRc, SharedString, StandardListViewItem, VecModel};
 
@@ -289,7 +289,7 @@ pub(crate) fn last_gui_state() -> Option<state::GuiState> {
 /// window has no usable size.
 pub(crate) fn capture_gui_state(
     ui: &MainWindow,
-    start_in_background_pref: &AtomicBool,
+    prefs: &state::AppPrefs,
 ) -> Option<state::GuiState> {
     let win_size = ui.window().size();
     let scale = ui.window().scale_factor();
@@ -321,15 +321,16 @@ pub(crate) fn capture_gui_state(
         config_path,
         window_width: Some(w),
         window_height: Some(h),
-        start_in_background: Some(start_in_background_pref.load(Ordering::Relaxed)),
+        start_in_background: Some(prefs.start_in_background.load(Ordering::Relaxed)),
+        check_for_updates: Some(prefs.check_for_updates.load(Ordering::Relaxed)),
         last_repo_name,
         last_source_label: selected_source(),
     })
 }
 
 /// Capture the GUI state, save it and keep it for the final save at exit.
-pub(crate) fn persist_gui_state(ui: &MainWindow, start_in_background_pref: &AtomicBool) {
-    if let Some(s) = capture_gui_state(ui, start_in_background_pref) {
+pub(crate) fn persist_gui_state(ui: &MainWindow, prefs: &state::AppPrefs) {
+    if let Some(s) = capture_gui_state(ui, prefs) {
         state::save(&s);
         set_last_gui_state(s);
     }

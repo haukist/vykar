@@ -6,9 +6,12 @@ export component SettingsPage inherits Rectangle {
     in-out property <bool> start_at_login;
     in-out property <bool> start_in_background;
     in property <bool> start_in_background_enabled;
+    in-out property <bool> check_for_updates;
+    in property <bool> check_for_updates_enabled;
 
     callback start_at_login_toggled(bool);
     callback start_in_background_toggled(bool);
+    callback check_for_updates_toggled(bool);
 
     PageFrame {
         PageTitle { text: Pages.name(Page.settings); }
@@ -33,6 +36,22 @@ export component SettingsPage inherits Rectangle {
             }
             if root.start_at_login && Platform.os == OperatingSystemType.linux: Hint {
                 text: "Requires a system tray. Without one, the window opens instead.";
+            }
+        }
+        SectionCard {
+            title: "Updates";
+            icon: @image-url("../icons/settings.svg");
+            vertical-stretch: 0;
+            CheckBox {
+                text: "Check for updates on startup";
+                checked <=> root.check_for_updates;
+                enabled: root.check_for_updates_enabled;
+                toggled => { root.check_for_updates_toggled(self.checked); }
+            }
+            Hint {
+                text: root.check_for_updates_enabled
+                    ? "Checks GitHub Releases once at startup (sends app version only)."
+                    : "Disabled by VYKAR_NO_UPDATE_CHECK environment variable.";
             }
         }
         Rectangle { vertical-stretch: 1; }

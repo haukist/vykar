@@ -173,20 +173,23 @@ pub(crate) fn spawn_background_threads(
     scheduler_lock_held: bool,
     sched_notify_tx: Sender<()>,
     sched_notify_rx: Receiver<()>,
+    check_for_updates: bool,
 ) {
     scheduler::spawn_scheduler(app_tx.clone(), scheduler.clone(), sched_notify_rx);
 
-    // Best-effort, once-per-launch update check. Detached from the worker so the
-    // network call never delays startup commands.
-    let ui_tx_update = ui_tx.clone();
-    thread::spawn(move || {
-        if let Some(info) = update_check::check(env!("CARGO_PKG_VERSION")) {
-            let _ = ui_tx_update.send(UiEvent::UpdateAvailable {
-                version: info.version,
-                url: info.url,
-            });
-        }
-    });
+    // Best-effort, once-per-launch update check (unless opted out). Detached
+    // from the worker so the network call never delays startup commands.
+    if check_for_updates {
+        let ui_tx_update = ui_tx.clone();
+        thread::spawn(move || {
+            if let Some(info) = update_check::check(env!("CARGO_PKG_VERSION")) {
+                let _ = ui_tx_update.send(UiEvent::UpdateAvailable {
+                    version: info.version,
+                    url: info.url,
+                });
+            }
+        });
+    }
 
     thread::spawn(move || {
         worker::run_worker(
@@ -209,7 +212,7 @@ pub(crate) fn spawn_background_threads(
 pub(crate) fn wire_settings_tab(
     ui: &MainWindow,
     ui_tx: &Sender<UiEvent>,
-    start_in_background_pref: &Arc<AtomicBool>,
+    prefs: &Arc<state::AppPrefs>,
 ) -> bool {
     let autostart_on = match autostart::is_enabled() {
         Ok(v) => v,
@@ -219,14 +222,20 @@ pub(crate) fn wire_settings_tab(
         }
     };
     ui.set_start_at_login(autostart_on);
-    ui.set_start_in_background(start_in_background_pref.load(Ordering::Relaxed) || autostart_on);
+    ui.set_start_in_background(prefs.start_in_background.load(Ordering::Relaxed) || autostart_on);
     ui.set_start_in_background_enabled(!autostart_on);
+
+    let env_disabled_updates = update_check::is_disabled_by_env();
+    ui.set_check_for_updates(
+        !env_disabled_updates && prefs.check_for_updates.load(Ordering::Relaxed),
+    );
+    ui.set_check_for_updates_enabled(!env_disabled_updates);
 
     // "Start at login" toggle — register/remove OS autostart entry.
     ui.on_start_at_login_toggled({
         let ui_weak = ui.as_weak();
         let ui_tx = ui_tx.clone();
-        let pref = start_in_background_pref.clone();
+        let prefs = prefs.clone();
         move |checked| {
             let Some(ui) = ui_weak.upgrade() else { return };
             if let Err(e) = autostart::set_enabled(checked) {
@@ -242,7 +251,7 @@ pub(crate) fn wire_settings_tab(
                 send_log(&ui_tx, "Autostart enabled.");
             } else {
                 // Restore background checkbox to persisted preference.
-                ui.set_start_in_background(pref.load(Ordering::Relaxed));
+                ui.set_start_in_background(prefs.start_in_background.load(Ordering::Relaxed));
                 ui.set_start_in_background_enabled(true);
                 send_log(&ui_tx, "Autostart disabled.");
             }
@@ -251,14 +260,26 @@ pub(crate) fn wire_settings_tab(
 
     // "Start in background" toggle — only reachable when autostart is off.
     ui.on_start_in_background_toggled({
-        let pref = start_in_background_pref.clone();
+        let prefs = prefs.clone();
         let ui_weak = ui.as_weak();
         move |checked| {
-            pref.store(checked, Ordering::Relaxed);
+            prefs.start_in_background.store(checked, Ordering::Relaxed);
             // Capture live UI state so we never overwrite config_path / window
             // size with stale or default values.
             if let Some(ui) = ui_weak.upgrade() {
-                ui_state::persist_gui_state(&ui, &pref);
+                ui_state::persist_gui_state(&ui, &prefs);
+            }
+        }
+    });
+
+    // "Check for updates on startup" toggle — only reachable when not overridden by env.
+    ui.on_check_for_updates_toggled({
+        let prefs = prefs.clone();
+        let ui_weak = ui.as_weak();
+        move |checked| {
+            prefs.check_for_updates.store(checked, Ordering::Relaxed);
+            if let Some(ui) = ui_weak.upgrade() {
+                ui_state::persist_gui_state(&ui, &prefs);
             }
         }
     });
@@ -269,14 +290,18 @@ pub(crate) fn wire_settings_tab(
 /// Persist GUI state and hide (rather than quit) the window, or quit if no
 /// tray icon exists yet: without one there is no way back to a hidden window.
 /// Returns false when it quits instead.
-fn hide_to_tray(ui_weak: &Weak<MainWindow>, ui_tx: &Sender<UiEvent>, pref: &AtomicBool) -> bool {
+fn hide_to_tray(
+    ui_weak: &Weak<MainWindow>,
+    ui_tx: &Sender<UiEvent>,
+    prefs: &state::AppPrefs,
+) -> bool {
     if !tray::is_installed() {
         let _ = ui_tx.send(UiEvent::Quit);
         return false;
     }
     if let Some(ui) = ui_weak.upgrade() {
         password_dialog::cancel_pending(&ui);
-        ui_state::persist_gui_state(&ui, pref);
+        ui_state::persist_gui_state(&ui, prefs);
         ui.invoke_release_focus();
         let _ = ui.hide();
     }
@@ -288,14 +313,14 @@ fn hide_to_tray(ui_weak: &Weak<MainWindow>, ui_tx: &Sender<UiEvent>, pref: &Atom
 pub(crate) fn wire_window_lifecycle(
     ui: &MainWindow,
     ui_tx: &Sender<UiEvent>,
-    start_in_background_pref: &Arc<AtomicBool>,
+    prefs: &Arc<state::AppPrefs>,
 ) {
     ui.window().on_close_requested({
         let ui_weak = ui.as_weak();
-        let pref = start_in_background_pref.clone();
+        let prefs = prefs.clone();
         let ui_tx = ui_tx.clone();
         move || {
-            if hide_to_tray(&ui_weak, &ui_tx, &pref) {
+            if hide_to_tray(&ui_weak, &ui_tx, &prefs) {
                 slint::CloseRequestResponse::HideWindow
             } else {
                 slint::CloseRequestResponse::KeepWindowShown
@@ -305,10 +330,10 @@ pub(crate) fn wire_window_lifecycle(
 
     ui.on_close_window({
         let ui_weak = ui.as_weak();
-        let pref = start_in_background_pref.clone();
+        let prefs = prefs.clone();
         let ui_tx = ui_tx.clone();
         move || {
-            hide_to_tray(&ui_weak, &ui_tx, &pref);
+            hide_to_tray(&ui_weak, &ui_tx, &prefs);
         }
     });
 }

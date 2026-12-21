@@ -161,10 +161,16 @@ async fn serve(cli: Cli) -> Result<(), StartupError> {
             addr: listen_addr.clone(),
             source,
         })?;
-    let bound_addr = listener
-        .local_addr()
-        .map_or(listen_addr, |addr| addr.to_string());
+    let local_addr = listener.local_addr().ok();
+    let bound_addr = local_addr.map_or(listen_addr, |addr| addr.to_string());
     info!("vykar-server listening on {bound_addr}");
+    if local_addr.is_some_and(is_non_loopback_bind) {
+        warn!(
+            addr = %bound_addr,
+            "vykar-server is listening on a non-loopback address over plaintext HTTP; \
+             ensure a reverse proxy terminates TLS so bearer tokens are not exposed in cleartext"
+        );
+    }
 
     // Responses are written in several small pieces (headers, then body
     // frames); Nagle's algorithm holds those back waiting for the client's
@@ -254,5 +260,23 @@ impl ShutdownSignals {
             warn!("received second {}; exiting immediately", second.name);
             std::process::exit(second.exit_code);
         });
+    }
+}
+
+fn is_non_loopback_bind(addr: std::net::SocketAddr) -> bool {
+    !addr.ip().is_loopback()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_non_loopback_bind;
+
+    #[test]
+    fn detects_non_loopback_bind_addresses() {
+        assert!(!is_non_loopback_bind("127.0.0.1:8585".parse().unwrap()));
+        assert!(!is_non_loopback_bind("[::1]:8585".parse().unwrap()));
+        assert!(is_non_loopback_bind("0.0.0.0:8585".parse().unwrap()));
+        assert!(is_non_loopback_bind("[::]:8585".parse().unwrap()));
+        assert!(is_non_loopback_bind("192.168.1.10:8585".parse().unwrap()));
     }
 }

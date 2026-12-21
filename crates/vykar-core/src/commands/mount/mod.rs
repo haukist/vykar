@@ -178,6 +178,13 @@ async fn serve(
     let bound = listener
         .local_addr()
         .map_err(|e| VykarError::Other(format!("local_addr failed: {e}")))?;
+    let is_loopback_bind = bound.ip().is_loopback();
+    if !is_loopback_bind {
+        tracing::warn!(
+            address = %bound,
+            "mount server is listening on a non-loopback address over unauthenticated plaintext HTTP; decrypted backup contents are accessible on the network"
+        );
+    }
 
     if let Some(sink) = events {
         sink.emit(MountProgressEvent::Serving {
@@ -211,6 +218,16 @@ async fn serve(
                                 let handler = handler.clone();
                                 let root = root.clone();
                                 async move {
+                                    if is_loopback_bind && !is_allowed_loopback_request(&req, bound) {
+                                        let resp = hyper::Response::builder()
+                                            .status(403)
+                                            .header("content-type", "text/plain; charset=utf-8")
+                                            .body(dav_server::body::Body::from(
+                                                "Forbidden: invalid Host or Origin header\n",
+                                            ))
+                                            .expect("static 403 response is valid");
+                                        return Ok::<_, Infallible>(resp);
+                                    }
                                     match classify_browser_request(&req, &root) {
                                         BrowserAction::ServeHtml => {
                                             let raw_path = req.uri().path().to_string();
@@ -265,4 +282,96 @@ async fn serve(
     }
 
     Ok(())
+}
+
+/// Returns `true` when `authority` is a loopback host (`127.0.0.0/8`, `[::1]`,
+/// or `localhost`) bound to `expected_port` (or omitting the port only when
+/// `expected_port == 80`). Rejects DNS-rebinding hostnames and userinfo/paths.
+fn is_allowed_loopback_host(authority: &str, expected_port: u16) -> bool {
+    if authority.is_empty()
+        || authority.contains('@')
+        || authority.contains('/')
+        || authority.contains('?')
+        || authority.contains('#')
+        || authority.chars().any(|c| c.is_ascii_whitespace())
+    {
+        return false;
+    }
+
+    let (is_loopback_host, port_opt) = if let Some(rest) = authority.strip_prefix('[') {
+        let Some((addr_str, after)) = rest.split_once(']') else {
+            return false;
+        };
+        let Ok(ip) = addr_str.parse::<std::net::Ipv6Addr>() else {
+            return false;
+        };
+        if !ip.is_loopback() {
+            return false;
+        }
+        let port_opt = if after.is_empty() {
+            None
+        } else if let Some(port_str) = after.strip_prefix(':') {
+            Some(port_str)
+        } else {
+            return false;
+        };
+        (true, port_opt)
+    } else {
+        let (host, port_opt) = match authority.split_once(':') {
+            Some((h, p)) => (h, Some(p)),
+            None => (authority, None),
+        };
+        let is_loopback = host.eq_ignore_ascii_case("localhost")
+            || host
+                .parse::<std::net::Ipv4Addr>()
+                .is_ok_and(|ip| ip.is_loopback());
+        (is_loopback, port_opt)
+    };
+
+    if !is_loopback_host {
+        return false;
+    }
+
+    match port_opt {
+        None => expected_port == 80,
+        Some(p) => p.parse::<u16>().ok() == Some(expected_port),
+    }
+}
+
+/// Validates `Host` and `Origin` headers on loopback-bound mount requests to
+/// mitigate DNS rebinding and cross-origin exfiltration from browsers.
+pub(super) fn is_allowed_loopback_request<B>(
+    req: &hyper::Request<B>,
+    bound: std::net::SocketAddr,
+) -> bool {
+    let mut hosts = req.headers().get_all(hyper::header::HOST).iter();
+    let Some(host_val) = hosts.next() else {
+        return false;
+    };
+    if hosts.next().is_some() {
+        return false;
+    }
+    let Ok(host_str) = host_val.to_str() else {
+        return false;
+    };
+    if !is_allowed_loopback_host(host_str, bound.port()) {
+        return false;
+    }
+
+    for origin_val in req.headers().get_all(hyper::header::ORIGIN) {
+        let Ok(origin_str) = origin_val.to_str() else {
+            return false;
+        };
+        let Some((scheme, authority)) = origin_str.split_once("://") else {
+            return false;
+        };
+        if !scheme.eq_ignore_ascii_case("http") {
+            return false;
+        }
+        if !is_allowed_loopback_host(authority, bound.port()) {
+            return false;
+        }
+    }
+
+    true
 }

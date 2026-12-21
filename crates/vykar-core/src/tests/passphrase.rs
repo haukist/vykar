@@ -43,6 +43,16 @@ fn print_script(text: &str) -> String {
     format!("Write-Output \"{text}\"")
 }
 
+#[cfg(not(windows))]
+fn stderr_and_fail_script(text: &str) -> String {
+    format!("printf '%s' '{text}' >&2; exit 9")
+}
+
+#[cfg(windows)]
+fn stderr_and_fail_script(text: &str) -> String {
+    format!("[Console]::Error.Write('{text}'); exit 9")
+}
+
 #[test]
 fn configured_passphrase_uses_expected_precedence() {
     let _lock = CWD_LOCK.lock().unwrap();
@@ -84,6 +94,28 @@ fn configured_passphrase_surfaces_passcommand_failure() {
 
     let err = configured_passphrase(&config).err().unwrap();
     assert!(format!("{err}").contains("passcommand failed"));
+}
+
+#[test]
+fn configured_passphrase_does_not_leak_passcommand_stderr_in_error() {
+    let _lock = CWD_LOCK.lock().unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let repo_dir = tmp.path().join("repo");
+    std::fs::create_dir_all(&repo_dir).unwrap();
+    let mut config = config_without_passphrase(&repo_dir);
+    config.encryption.mode = EncryptionModeConfig::Aes256Gcm;
+    config.encryption.passphrase = None;
+    config.encryption.passcommand = Some(stderr_and_fail_script("STDERR_SECRET_SENTINEL"));
+    set_vykar_passphrase(None);
+
+    let err = configured_passphrase(&config).err().unwrap();
+    let msg = format!("{err}");
+    assert!(msg.contains("passcommand failed"), "got: {msg}");
+    assert!(msg.contains("exit status 9"), "got: {msg}");
+    assert!(
+        !msg.contains("STDERR_SECRET_SENTINEL"),
+        "passcommand stderr must not leak into error text: {msg}"
+    );
 }
 
 #[cfg(not(windows))]

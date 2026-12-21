@@ -7,7 +7,6 @@
 #![allow(clippy::todo, clippy::unimplemented, clippy::unreachable)]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::unwrap_used))]
 
-use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 use slint::ComponentHandle;
@@ -83,10 +82,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .display()
         .to_string();
 
-    // Persisted user preference for start-in-background (independent of autostart state).
-    let start_in_background_pref = Arc::new(AtomicBool::new(
-        gui_state.start_in_background.unwrap_or(false),
-    ));
+    // Persisted user preferences (independent of autostart/env overrides).
+    let prefs = Arc::new(state::AppPrefs::from_state(&gui_state));
 
     let (app_tx, app_rx) = crossbeam_channel::unbounded::<AppCommand>();
     let (ui_tx, ui_rx) = crossbeam_channel::unbounded::<UiEvent>();
@@ -94,7 +91,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let scheduler = Arc::new(Mutex::new(scheduler::SchedulerState::default()));
     // Set while *any* worker operation runs (backup or UI read); drives the tray
     // "Cancel" item so it matches the window Cancel button.
-    let operation_running = Arc::new(AtomicBool::new(false));
+    let operation_running = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let cancel_requested = cancel::CancelSlot::default();
 
     // Attempt to acquire the process-wide scheduler lock.
@@ -128,6 +125,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     // ── Background threads (only after all fallible init succeeded) ──
 
+    let check_for_updates = update_check::should_check(
+        prefs
+            .check_for_updates
+            .load(std::sync::atomic::Ordering::Relaxed),
+    );
     bootstrap::spawn_background_threads(
         app_tx.clone(),
         app_rx,
@@ -139,16 +141,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         scheduler_lock_held,
         sched_notify_tx,
         sched_notify_rx,
+        check_for_updates,
     );
 
     // ── Event consumer ──
 
-    event_consumer::spawn(
-        ui_rx,
-        ui.as_weak(),
-        app_tx.clone(),
-        start_in_background_pref.clone(),
-    );
+    event_consumer::spawn(ui_rx, ui.as_weak(), app_tx.clone(), prefs.clone());
 
     // ── Callback wiring ──
 
@@ -156,8 +154,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     // ── Settings tab + window lifecycle ──
 
-    let autostart_on = bootstrap::wire_settings_tab(&ui, &ui_tx, &start_in_background_pref);
-    bootstrap::wire_window_lifecycle(&ui, &ui_tx, &start_in_background_pref);
+    let autostart_on = bootstrap::wire_settings_tab(&ui, &ui_tx, &prefs);
+    bootstrap::wire_window_lifecycle(&ui, &ui_tx, &prefs);
 
     if !tray_ready {
         repo_helpers::send_log(
@@ -193,8 +191,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Persist GUI state. Eager saves (config change, window hide) cover most
     // paths; this final capture handles Cmd-Q on macOS where the event loop
     // exits without triggering on_close_requested.
-    let final_state = ui_state::capture_gui_state(&ui, &start_in_background_pref)
-        .or_else(ui_state::last_gui_state);
+    let final_state = ui_state::capture_gui_state(&ui, &prefs).or_else(ui_state::last_gui_state);
     if let Some(s) = final_state {
         state::save(&s);
     }

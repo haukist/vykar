@@ -13,6 +13,7 @@ use percent_encoding::percent_decode_str;
 
 use super::browser::{BrowserAction, classify_browser_request, render_directory_html};
 use super::dav::{ChunkCache, VykarDavFile, read_chunk_cached};
+use super::is_allowed_loopback_request;
 use super::vfs::{
     DirChildren, DirLoader, IndexedSnapshot, LoadOnce, VfsDir, VfsMeta, VfsNode, build_vfs_tree,
     indexed_roots, load_indexed, lookup, node_meta, open_snapshot,
@@ -765,4 +766,190 @@ fn cached_chunk_is_checked_against_each_ref() {
         Err(FsError::GeneralFailure)
     );
     assert_eq!(*read_chunk_cached(&repo, &cache, &good).unwrap(), a);
+}
+
+fn req_with_headers(headers: &[(&str, &str)]) -> hyper::Request<()> {
+    let mut builder = hyper::Request::builder()
+        .method(hyper::Method::GET)
+        .uri("/");
+    for &(name, value) in headers {
+        builder = builder.header(name, value);
+    }
+    builder.body(()).unwrap()
+}
+
+#[test]
+fn loopback_host_and_origin_validation() {
+    let v4_addr: std::net::SocketAddr = "127.0.0.1:41234".parse().unwrap();
+    let v6_addr: std::net::SocketAddr = "[::1]:41234".parse().unwrap();
+    let port80: std::net::SocketAddr = "127.0.0.1:80".parse().unwrap();
+
+    // Valid loopback hosts matching port
+    assert!(is_allowed_loopback_request(
+        &req_with_headers(&[("host", "127.0.0.1:41234")]),
+        v4_addr
+    ));
+    assert!(is_allowed_loopback_request(
+        &req_with_headers(&[("host", "localhost:41234")]),
+        v4_addr
+    ));
+    assert!(is_allowed_loopback_request(
+        &req_with_headers(&[("host", "LOCALHOST:41234")]),
+        v4_addr
+    ));
+    assert!(is_allowed_loopback_request(
+        &req_with_headers(&[("host", "[::1]:41234")]),
+        v6_addr
+    ));
+    assert!(is_allowed_loopback_request(
+        &req_with_headers(&[("host", "localhost")]),
+        port80
+    ));
+
+    // Port omitted on non-80 port or wrong port
+    assert!(!is_allowed_loopback_request(
+        &req_with_headers(&[("host", "localhost")]),
+        v4_addr
+    ));
+    assert!(!is_allowed_loopback_request(
+        &req_with_headers(&[("host", "127.0.0.1:8080")]),
+        v4_addr
+    ));
+
+    // Missing or duplicate Host
+    assert!(!is_allowed_loopback_request(
+        &req_with_headers(&[]),
+        v4_addr
+    ));
+    assert!(!is_allowed_loopback_request(
+        &req_with_headers(&[("host", "127.0.0.1:41234"), ("host", "localhost:41234")]),
+        v4_addr
+    ));
+
+    // DNS-rebinding & malformed Host
+    for bad_host in [
+        "attacker.example:41234",
+        "localhost.attacker.example:41234",
+        "user@127.0.0.1:41234",
+        "127.0.0.1:41234/path",
+        "192.168.1.10:41234",
+        "[::1",
+        "[::ffff:127.0.0.1]:41234",
+        "127.0.0.1:",
+        "127.0.0.1:41234 extra",
+    ] {
+        assert!(
+            !is_allowed_loopback_request(&req_with_headers(&[("host", bad_host)]), v4_addr),
+            "host {bad_host:?} should be rejected"
+        );
+    }
+
+    // Valid same-origin Origin
+    assert!(is_allowed_loopback_request(
+        &req_with_headers(&[
+            ("host", "127.0.0.1:41234"),
+            ("origin", "http://127.0.0.1:41234"),
+        ]),
+        v4_addr
+    ));
+    assert!(is_allowed_loopback_request(
+        &req_with_headers(&[
+            ("host", "localhost:41234"),
+            ("origin", "HTTP://localhost:41234"),
+        ]),
+        v4_addr
+    ));
+    assert!(is_allowed_loopback_request(
+        &req_with_headers(&[("host", "[::1]:41234"), ("origin", "http://[::1]:41234"),]),
+        v6_addr
+    ));
+
+    // Multiple Origin headers with one invalid must be rejected
+    assert!(!is_allowed_loopback_request(
+        &req_with_headers(&[
+            ("host", "127.0.0.1:41234"),
+            ("origin", "http://127.0.0.1:41234"),
+            ("origin", "http://evil.example:41234"),
+        ]),
+        v4_addr
+    ));
+
+    // Cross-origin / bad Origin
+    for bad_origin in [
+        "https://127.0.0.1:41234",
+        "http://evil.example:41234",
+        "http://127.0.0.1:9999",
+        "null",
+        "http://127.0.0.1:41234/foo",
+    ] {
+        assert!(
+            !is_allowed_loopback_request(
+                &req_with_headers(&[("host", "127.0.0.1:41234"), ("origin", bad_origin)]),
+                v4_addr
+            ),
+            "origin {bad_origin:?} should be rejected"
+        );
+    }
+}
+
+#[test]
+fn serve_rejects_dns_rebind_host_and_allows_loopback() {
+    use std::io::{Read, Write};
+
+    let cancel = CancelToken::new();
+    let (_tmp, rx, join) = spawn_mount(&cancel);
+    let addr = loop {
+        let event = rx
+            .recv_timeout(std::time::Duration::from_secs(30))
+            .expect("the mount reports Serving");
+        if let MountProgressEvent::Serving { address } = event {
+            break address;
+        }
+    };
+
+    let send_raw = |method: &str, host: &str, origin: Option<&str>| -> String {
+        let mut stream = std::net::TcpStream::connect(&addr).unwrap();
+        let origin_line = origin
+            .map(|o| format!("Origin: {o}\r\n"))
+            .unwrap_or_default();
+        let req = format!(
+            "{method} / HTTP/1.1\r\nHost: {host}\r\nAccept: text/html\r\n{origin_line}Connection: close\r\n\r\n"
+        );
+        stream.write_all(req.as_bytes()).unwrap();
+        let mut resp = String::new();
+        stream.read_to_string(&mut resp).unwrap();
+        resp
+    };
+
+    let ok_resp = send_raw("GET", &addr, None);
+    assert!(
+        ok_resp.starts_with("HTTP/1.1 200 "),
+        "expected 200 for loopback host, got: {ok_resp}"
+    );
+
+    let propfind_ok = send_raw("PROPFIND", &addr, None);
+    assert!(
+        propfind_ok.starts_with("HTTP/1.1 207 "),
+        "expected 207 for loopback PROPFIND, got: {propfind_ok}"
+    );
+
+    let port = addr.rsplit_once(':').unwrap().1;
+    let rebind_resp = send_raw("GET", &format!("evil.example:{port}"), None);
+    assert!(
+        rebind_resp.starts_with("HTTP/1.1 403 "),
+        "expected 403 for rebind host, got: {rebind_resp}"
+    );
+
+    let cross_origin_resp = send_raw(
+        "PROPFIND",
+        &addr,
+        Some(&format!("http://evil.example:{port}")),
+    );
+    assert!(
+        cross_origin_resp.starts_with("HTTP/1.1 403 "),
+        "expected 403 for cross-origin PROPFIND, got: {cross_origin_resp}"
+    );
+
+    cancel.cancel();
+    join.join().unwrap().unwrap();
 }

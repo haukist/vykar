@@ -246,7 +246,7 @@ pub enum S3ConditionalWrites {
 ///
 /// This is a decoupled subset of the full repository config, containing
 /// only the fields needed by storage backends.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct StorageConfig {
     pub url: String,
     pub region: Option<String>,
@@ -281,6 +281,39 @@ impl StorageConfig {
     pub fn with_cancel(mut self, cancel: CancelToken) -> Self {
         self.cancel = cancel;
         self
+    }
+}
+
+struct RedactedOpt<'a>(&'a Option<String>);
+
+impl std::fmt::Debug for RedactedOpt<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.0 {
+            Some(_) => f.write_str("Some(<redacted>)"),
+            None => f.write_str("None"),
+        }
+    }
+}
+
+impl std::fmt::Debug for StorageConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StorageConfig")
+            .field("url", &self.url)
+            .field("region", &self.region)
+            .field("access_key_id", &self.access_key_id)
+            .field("secret_access_key", &RedactedOpt(&self.secret_access_key))
+            .field("sftp_key", &self.sftp_key)
+            .field("sftp_agent", &self.sftp_agent)
+            .field("sftp_known_hosts", &self.sftp_known_hosts)
+            .field("max_connections", &self.max_connections)
+            .field("sftp_timeout", &self.sftp_timeout)
+            .field("access_token", &RedactedOpt(&self.access_token))
+            .field("allow_insecure_http", &self.allow_insecure_http)
+            .field("retry", &self.retry)
+            .field("s3_soft_delete", &self.s3_soft_delete)
+            .field("s3_conditional_writes", &self.s3_conditional_writes)
+            .field("cancel", &self.cancel)
+            .finish()
     }
 }
 
@@ -868,5 +901,19 @@ mod tests {
                 "{err}"
             );
         }
+    }
+
+    #[test]
+    fn debug_redacts_secrets_in_storage_config() {
+        let mut cfg = test_config("s3://s3.example.com/b/p");
+        cfg.access_key_id = Some("AKIAEXAMPLE".into());
+        cfg.secret_access_key = Some("STORAGE_SECRET_SENTINEL".into());
+        cfg.access_token = Some("STORAGE_TOKEN_SENTINEL".into());
+
+        let dbg = format!("{cfg:?}");
+        assert!(dbg.contains("AKIAEXAMPLE"));
+        assert!(dbg.contains("<redacted>"));
+        assert!(!dbg.contains("STORAGE_SECRET_SENTINEL"));
+        assert!(!dbg.contains("STORAGE_TOKEN_SENTINEL"));
     }
 }

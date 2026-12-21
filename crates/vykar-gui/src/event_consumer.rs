@@ -1,7 +1,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use crossbeam_channel::Receiver;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, StandardListViewItem, VecModel};
@@ -99,7 +98,7 @@ fn resolve_repo_index(
 struct EventCtx<'a> {
     ui: &'a MainWindow,
     app_tx: &'a crossbeam_channel::Sender<AppCommand>,
-    prefs: &'a AtomicBool,
+    prefs: &'a crate::state::AppPrefs,
 }
 
 fn apply_config_info(ctx: &EventCtx, path: String, schedule_brief: String) {
@@ -240,13 +239,13 @@ pub(crate) fn spawn(
     ui_rx: Receiver<UiEvent>,
     ui_weak: slint::Weak<MainWindow>,
     app_tx: crossbeam_channel::Sender<AppCommand>,
-    start_in_background_pref: Arc<AtomicBool>,
+    prefs: Arc<crate::state::AppPrefs>,
 ) {
     std::thread::spawn(move || {
         while let Ok(event) = ui_rx.recv() {
             let ui_weak = ui_weak.clone();
             let app_tx = app_tx.clone();
-            let start_in_background_pref = start_in_background_pref.clone();
+            let prefs = prefs.clone();
 
             let _ = slint::invoke_from_event_loop(move || {
                 let Some(ui) = ui_weak.upgrade() else {
@@ -255,7 +254,7 @@ pub(crate) fn spawn(
                 let ctx = EventCtx {
                     ui: &ui,
                     app_tx: &app_tx,
-                    prefs: &start_in_background_pref,
+                    prefs: &prefs,
                 };
 
                 match event {

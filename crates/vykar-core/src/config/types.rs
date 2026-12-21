@@ -210,7 +210,7 @@ impl ScheduleConfig {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct RepositoryConfig {
     /// Repository URL: bare path, `file://`, `s3://`, `s3+http://`, `sftp://`, or `http(s)://`.
     pub url: String,
@@ -340,7 +340,41 @@ impl Default for RepositoryConfig {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+impl std::fmt::Debug for RepositoryConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RepositoryConfig")
+            .field("url", &self.url)
+            .field("region", &self.region)
+            .field("access_key_id", &self.access_key_id)
+            .field("secret_access_key", &RedactedOpt(&self.secret_access_key))
+            .field("sftp_key", &self.sftp_key)
+            .field("sftp_agent", &self.sftp_agent)
+            .field("sftp_known_hosts", &self.sftp_known_hosts)
+            .field("sftp_timeout", &self.sftp_timeout)
+            .field("access_token", &RedactedOpt(&self.access_token))
+            .field("allow_insecure_http", &self.allow_insecure_http)
+            .field("min_pack_size", &self.min_pack_size)
+            .field("max_pack_size", &self.max_pack_size)
+            .field("retry", &self.retry)
+            .field("s3_soft_delete", &self.s3_soft_delete)
+            .field("s3_conditional_writes", &self.s3_conditional_writes)
+            .finish()
+    }
+}
+
+/// Debug wrapper for optional secret strings: shows presence without value.
+pub(crate) struct RedactedOpt<'a>(pub(crate) &'a Option<String>);
+
+impl std::fmt::Debug for RedactedOpt<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.0 {
+            Some(_) => f.write_str("Some(<redacted>)"),
+            None => f.write_str("None"),
+        }
+    }
+}
+
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EncryptionConfig {
     #[serde(default = "default_encryption_mode")]
@@ -349,6 +383,16 @@ pub struct EncryptionConfig {
     pub passphrase: Option<String>,
     #[serde(default, deserialize_with = "deserialize_optional_strict_string")]
     pub passcommand: Option<String>,
+}
+
+impl std::fmt::Debug for EncryptionConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EncryptionConfig")
+            .field("mode", &self.mode)
+            .field("passphrase", &RedactedOpt(&self.passphrase))
+            .field("passcommand", &RedactedOpt(&self.passcommand))
+            .finish()
+    }
 }
 
 pub use crate::repo::PLAINTEXT_MODE_REFUSAL;
@@ -912,5 +956,23 @@ mod tests {
         let err = config.validate().unwrap_err();
         let msg = err.to_string();
         assert!(msg.contains("min_size <= avg_size"), "got: {msg}");
+    }
+
+    #[test]
+    fn debug_redacts_secrets_in_config_types() {
+        let mut cfg = VykarConfig::default();
+        cfg.repository.access_key_id = Some("AKIAEXAMPLE".into());
+        cfg.repository.secret_access_key = Some("S3_SECRET_SENTINEL".into());
+        cfg.repository.access_token = Some("TOKEN_SENTINEL".into());
+        cfg.encryption.passphrase = Some("PASSPHRASE_SENTINEL".into());
+        cfg.encryption.passcommand = Some("echo PASSCMD_SENTINEL".into());
+
+        let dbg = format!("{cfg:?}");
+        assert!(dbg.contains("AKIAEXAMPLE"));
+        assert!(dbg.contains("<redacted>"));
+        assert!(!dbg.contains("S3_SECRET_SENTINEL"));
+        assert!(!dbg.contains("TOKEN_SENTINEL"));
+        assert!(!dbg.contains("PASSPHRASE_SENTINEL"));
+        assert!(!dbg.contains("PASSCMD_SENTINEL"));
     }
 }
