@@ -90,6 +90,24 @@ jobs:
       - name: Lint shell scripts
         run: git ls-files '*.sh' | xargs shellcheck -x -P SCRIPTDIR
 
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+
+      - name: Audit Cargo.lock
+        run: cargo audit -D unsound -D yanked
+
+      - name: Audit fuzz/Cargo.lock
+        run: cargo audit -D unsound -D yanked -f fuzz/Cargo.lock
+
   test:
     needs: lint
     strategy:

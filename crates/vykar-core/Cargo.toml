@@ -73,7 +73,9 @@ crossbeam-channel.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread"], optional = true }
 
 # Mount (WebDAV server)
-dav-server = { version = "0.12", optional = true }
+# `default` enables localfs/memfs/proppatch; only localfs pulls lru 0.16 (RUSTSEC-2026-0253)
+# and vykar implements its own read-only DavFileSystem.
+dav-server = { version = "0.12", default-features = false, optional = true }
 hyper = { version = "1", features = ["server", "http1"], optional = true }
 hyper-util = { version = "0.1", features = ["tokio"], optional = true }
 lru = { version = "0.19", optional = true }

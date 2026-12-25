@@ -1,6 +1,7 @@
 .PHONY: \
 	app \
 	appimage \
+	audit \
 	boundaries \
 	doc-check \
 	docs-build \
@@ -45,6 +46,10 @@ test-all:
 
 doc-check:
 	RUSTDOCFLAGS="-Dwarnings" cargo doc --workspace --no-deps --all-features
+
+audit:
+	cargo audit -D unsound -D yanked
+	cargo audit -D unsound -D yanked -f fuzz/Cargo.lock
 
 # Fast local gate (about 8 minutes warm on 8 cores): no doc check and no
 # ignored tests. Slow tests are #[ignore = "slow: runs in CI"].
