@@ -1,5 +1,6 @@
 //! Windows 11 native styling integration: DWM Mica backdrop, rounded window
-//! corners, dark title-bar sync, and Fluent 2 font family selection.
+//! corners, dark title-bar sync, native window icon, and Fluent 2 font family
+//! selection.
 //!
 //! Non-Windows platforms compile to clean no-ops so callers do not need
 //! `#[cfg]` guards around every window setup path.
@@ -45,7 +46,8 @@ pub(crate) fn configure_window<W: StyledWindow>(component: &W) {
 }
 
 /// Show `component` and synchronize Windows 11 DWM chrome (Mica backdrop,
-/// rounded corners, dark title bar) once its native `HWND` exists.
+/// rounded corners, dark title bar) and the native window icon once its `HWND`
+/// exists.
 pub(crate) fn show_window<W: StyledWindow>(component: &W) -> Result<(), slint::PlatformError> {
     component.show()?;
     sync_window_backdrop(component, |w, active| {
@@ -240,9 +242,62 @@ mod windows_impl {
         DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmExtendFrameIntoClientArea,
         DwmSetWindowAttribute,
     };
+    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::Controls::MARGINS;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetSystemMetrics, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_SHARED, LoadImageW, SM_CXICON,
+        SM_CXSMICON, SM_CYICON, SM_CYSMICON, SendMessageW, WM_SETICON,
+    };
 
     use super::{supports_mica, supports_win11_chrome, windows_build_number};
+
+    /// Resource ID assigned by `winresource::WindowsResource::set_icon` in `build.rs`.
+    const APP_ICON_RESOURCE_ID: *const u16 = std::ptr::without_provenance(1);
+
+    /// Apply the embedded multi-resolution `.ico` to the window's title bar
+    /// (`ICON_SMALL`) and taskbar/Alt+Tab switcher (`ICON_BIG`).
+    ///
+    /// winit leaves both `WNDCLASSEXW.hIcon` and `hIconSm` null on Windows, so
+    /// without explicit `WM_SETICON` calls Windows falls back to the default
+    /// application icon even when `icon.ico` is embedded in the executable.
+    /// Must be called on the UI thread that owns `hwnd`.
+    fn apply_window_icon(hwnd: HWND) {
+        // SAFETY: passing null returns the module handle of the current executable.
+        let hinstance = unsafe { GetModuleHandleW(std::ptr::null()) };
+        if hinstance.is_null() {
+            return;
+        }
+        for (icon_slot, cx_metric, cy_metric) in [
+            (ICON_SMALL, SM_CXSMICON, SM_CYSMICON),
+            (ICON_BIG, SM_CXICON, SM_CYICON),
+        ] {
+            // SAFETY: `GetSystemMetrics` has no preconditions.
+            let cx = unsafe { GetSystemMetrics(cx_metric) };
+            // SAFETY: `GetSystemMetrics` has no preconditions.
+            let cy = unsafe { GetSystemMetrics(cy_metric) };
+            // SAFETY: `hinstance` is the current executable module and
+            // `APP_ICON_RESOURCE_ID` is the `MAKEINTRESOURCEW(1)` ID embedded by
+            // `winresource`. `LR_SHARED` returns a process-lifetime handle that
+            // must not be destroyed.
+            let hicon = unsafe {
+                LoadImageW(
+                    hinstance,
+                    APP_ICON_RESOURCE_ID,
+                    IMAGE_ICON,
+                    cx,
+                    cy,
+                    LR_SHARED,
+                )
+            };
+            if !hicon.is_null() {
+                // SAFETY: `hwnd` is a live top-level window owned by the UI thread
+                // and `hicon` is a valid shared `HICON` for the process lifetime.
+                unsafe {
+                    SendMessageW(hwnd, WM_SETICON, icon_slot as usize, hicon as isize);
+                }
+            }
+        }
+    }
 
     fn system_prefers_dark_mode() -> bool {
         let hkcu = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER);
@@ -328,6 +383,7 @@ mod windows_impl {
                 && let RawWindowHandle::Win32(win32) = handle.as_raw()
             {
                 let hwnd: HWND = win32.hwnd.get() as HWND;
+                apply_window_icon(hwnd);
                 let mica_active = apply_dwm_chrome(hwnd);
                 set_mica(&win, mica_active);
                 return;
@@ -388,6 +444,11 @@ mod windows_impl {
                         let weak_ui = win.as_weak();
                         let _ = slint::invoke_from_event_loop(move || {
                             if let Some(ui) = weak_ui.upgrade() {
+                                if let Ok(handle) = ui.window().window_handle().window_handle()
+                                    && let RawWindowHandle::Win32(win32) = handle.as_raw()
+                                {
+                                    apply_window_icon(win32.hwnd.get() as HWND);
+                                }
                                 set_mica(&ui, mica_active);
                             }
                         });
