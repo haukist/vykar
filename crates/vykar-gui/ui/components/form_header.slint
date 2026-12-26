@@ -25,7 +25,8 @@ export component FormHeader inherits VerticalLayout {
         if !root.saving && !root.dirty && FormState.saved: Text {
             text: "✓ Saved";
             vertical-alignment: center;
-            color: Style.secondary;
+            color: Style.is_win ? Style.success : Style.secondary;
+            font-weight: Style.is_win ? Style.semibold : 400;
         }
         if root.saving || root.dirty: Badge {
             text: root.saving ? "Saving…" : "Unsaved changes";

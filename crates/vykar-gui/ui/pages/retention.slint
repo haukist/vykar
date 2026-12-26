@@ -1,5 +1,5 @@
 import { OverrideList, RetentionFields } from "../components/policy.slint";
-import { PageScroll, SectionCard, Hint, PageFrame } from "../components/style.slint";
+import { Icons, PageScroll, SectionCard, Hint, PageFrame } from "../components/style.slint";
 import { Page, Pages } from "../components/types.slint";
 import { FormState } from "../components/config_forms.slint";
 import { FormHeader } from "../components/form_header.slint";
@@ -31,7 +31,7 @@ export component RetentionPage inherits Rectangle {
         if FormState.loaded && FormState.unavailable == "": PageScroll {
             SectionCard {
                 title: "Global retention rules";
-                icon: @image-url("../icons/archive.svg");
+                icon: Icons.archive;
                 Text {
                     text: "Pruning deletes snapshots outside these rules. It runs during scheduled backups, with Back up all & prune and when you choose Prune on the Snapshots page. Backing up one source or repository skips pruning.";
                     wrap: word-wrap;

@@ -47,7 +47,7 @@ pub(crate) fn pick_folder<W: ComponentHandle + 'static>(
         let start = vykar_common::paths::home_dir()
             .map(|p| p.display().to_string())
             .unwrap_or_default();
-        let picked = tinyfiledialogs::select_folder_dialog(title, &start);
+        let picked = crate::dialog::select_folder(title, &start);
         let _ = slint::invoke_from_event_loop(move || {
             if let Some(window) = weak.upgrade() {
                 done(&window, picked);

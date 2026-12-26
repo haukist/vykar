@@ -1,6 +1,6 @@
-import { PageTitle, ContentCard, StripedRow, Hint, PageFrame } from "../components/style.slint";
+import { Style, PageTitle, ContentCard, StripedRow, Hint, PageFrame } from "../components/style.slint";
 import { Page, Pages } from "../components/types.slint";
-import { ListView } from "std-widgets.slint";
+import { ListView, Palette } from "std-widgets.slint";
 
 component LogRow inherits HorizontalLayout {
     in property <bool> header;
@@ -10,20 +10,23 @@ component LogRow inherits HorizontalLayout {
     Text {
         width: 88px;
         text: root.header ? "Date" : root.cells[0].text;
-        font-weight: root.header ? 700 : 400;
+        font-weight: root.header ? Style.semibold : 400;
+        color: root.header && Style.is_win ? Style.secondary : Palette.foreground;
         overflow: elide;
     }
     Text {
         width: 70px;
         text: root.header ? "Time" : root.cells[1].text;
-        font-weight: root.header ? 700 : 400;
+        font-weight: root.header ? Style.semibold : 400;
+        color: root.header && Style.is_win ? Style.secondary : Palette.foreground;
         overflow: elide;
     }
     // Wrap so long entries (paths, error chains) stay readable.
     Text {
         horizontal-stretch: 1;
         text: root.header ? "Event" : root.cells[2].text;
-        font-weight: root.header ? 700 : 400;
+        font-weight: root.header ? Style.semibold : 400;
+        color: root.header && Style.is_win ? Style.secondary : Palette.foreground;
         wrap: word-wrap;
     }
 }

@@ -34,11 +34,7 @@ pub(super) fn handle_reload_config(ctx: &mut WorkerContext) {
 }
 
 pub(super) fn handle_switch_config(ctx: &mut WorkerContext) {
-    let picked = tinyfiledialogs::open_file_dialog(
-        "Open vykar config",
-        "",
-        Some((&["*.yaml", "*.yml"], "YAML files")),
-    );
+    let picked = crate::dialog::open_yaml_file("Open vykar config");
     if let Some(path_str) = picked {
         apply_config(ctx, PathBuf::from(path_str), true, ApplyScope::Full);
     }

@@ -1,6 +1,6 @@
 import { TextLink } from "../components/text_link.slint";
 import { FormState } from "../components/config_forms.slint";
-import { Style, Banner, PageTitle, ContentCard, StripedRow, SectionHeading, Icon, Badge, Hint, PageFrame, HeadingText } from "../components/style.slint";
+import { Style, AppIcon, Icons, Banner, PageTitle, ContentCard, StripedRow, SectionHeading, Icon, Badge, Hint, Note, PageFrame, HeadingText } from "../components/style.slint";
 import { Button, ScrollView, Palette } from "std-widgets.slint";
 import { RepoInfo, RecentSnapshot, SourceInfo, Page, Pages } from "../components/types.slint";
 import { SourceRow } from "../components/source_row.slint";
@@ -10,16 +10,21 @@ component MetricCard inherits ContentCard {
     in property <string> caption;
     in property <string> value;
     in property <string> detail;
-    in property <image> icon;
+    in property <AppIcon> icon;
     horizontal-stretch: 1;
-    gap: 5px;
+    gap: Style.is_win ? 6px : 5px;
     HorizontalLayout {
         spacing: 6px;
-        Icon { source: root.icon; width: 16px; }
-        Hint { text: root.caption; vertical-alignment: center; }
+        Icon { icon: root.icon; size: 14px; }
+        Note { text: root.caption; vertical-alignment: center; }
     }
-    HeadingText { text: root.value; }
-    Hint { text: root.detail; }
+    Text {
+        text: root.value;
+        font-size: Style.is_win ? 20px : 16px;
+        font-weight: Style.semibold;
+        wrap: word-wrap;
+    }
+    Note { text: root.detail; }
 }
 
 // A content-sized preview of up to three snapshots. The full table lives on Snapshots.
@@ -33,32 +38,37 @@ component RecentRow inherits HorizontalLayout {
     Text {
         width: 14%;
         text: root.header ? "ID" : root.snapshot.id;
-        font-weight: root.header ? 700 : 400;
+        font-weight: root.header ? Style.semibold : 400;
+        color: root.header && Style.is_win ? Style.secondary : Palette.foreground;
         overflow: elide;
     }
     Text {
         horizontal-stretch: 1;
         text: root.header ? "Time" : root.snapshot.time;
-        font-weight: root.header ? 700 : 400;
+        font-weight: root.header ? Style.semibold : 400;
+        color: root.header && Style.is_win ? Style.secondary : Palette.foreground;
         overflow: elide;
     }
     Text {
         width: 18%;
         text: root.header ? "Source" : root.snapshot.source;
-        font-weight: root.header ? 700 : 400;
+        font-weight: root.header ? Style.semibold : 400;
+        color: root.header && Style.is_win ? Style.secondary : Palette.foreground;
         overflow: elide;
     }
     Text {
         width: 10%;
         text: root.header ? "Files" : root.snapshot.files;
-        font-weight: root.header ? 700 : 400;
+        font-weight: root.header ? Style.semibold : 400;
+        color: root.header && Style.is_win ? Style.secondary : Palette.foreground;
         horizontal-alignment: right;
         overflow: elide;
     }
     Text {
         width: 17%;
         text: root.header ? "Original size" : root.snapshot.size;
-        font-weight: root.header ? 700 : 400;
+        font-weight: root.header ? Style.semibold : 400;
+        color: root.header && Style.is_win ? Style.secondary : Palette.foreground;
         horizontal-alignment: right;
         overflow: elide;
     }
@@ -83,7 +93,7 @@ component PolicyRow inherits HorizontalLayout {
     callback edit();
     spacing: 12px;
     vertical-stretch: 0;
-    Text { text: root.title + ":"; font-weight: 700; vertical-alignment: center; }
+    Text { text: root.title + ":"; font-weight: Style.semibold; vertical-alignment: center; }
     Text {
         text: root.value;
         vertical-alignment: center;
@@ -179,8 +189,8 @@ export component SummaryPage inherits Rectangle {
                 HorizontalLayout {
                     alignment: start;
                     spacing: 6px;
-                    Icon { source: @image-url("../icons/warning.svg"); colorize: Style.warning; }
-                    Text { text: "Compaction blocked"; font-weight: 700; vertical-alignment: center; }
+                    Icon { icon: Icons.warning; colorize: Style.warning; size: 16px; }
+                    Text { text: "Compaction blocked"; font-weight: Style.semibold; vertical-alignment: center; }
                 }
                 Text {
                     text: root.repo.warning;
@@ -195,25 +205,25 @@ export component SummaryPage inherits Rectangle {
             vertical-stretch: 0;
             spacing: Style.section_gap;
             MetricCard {
-                icon: @image-url("../icons/history.svg");
+                icon: Icons.history;
                 caption: "Last snapshot";
                 value: root.repo.snapshots == "0" ? "None yet" : root.repo.last_snapshot;
                 detail: root.repo.snapshots == "1" ? "1 snapshot" : root.repo.snapshots + " snapshots";
             }
             MetricCard {
-                icon: @image-url("../icons/folder.svg");
+                icon: Icons.folder;
                 caption: "Original size";
                 value: root.repo.original;
                 detail: "Across snapshots";
             }
             MetricCard {
-                icon: @image-url("../icons/compress.svg");
+                icon: Icons.compress;
                 caption: "Compressed size";
                 value: root.repo.compressed;
                 detail: root.repo.compression_change;
             }
             MetricCard {
-                icon: @image-url("../icons/drive.svg");
+                icon: Icons.drive;
                 caption: "Stored data";
                 value: root.repo.size;
                 detail: root.repo.chunks;
@@ -241,7 +251,7 @@ export component SummaryPage inherits Rectangle {
             vertical-stretch: 0;
             SummaryHeading {
                 title: "Recent snapshots";
-                icon: @image-url("../icons/history.svg");
+                icon: Icons.history;
                 view_all => { root.view_all_snapshots_clicked(); }
             }
             RecentRow { header: true; }
@@ -259,7 +269,7 @@ export component SummaryPage inherits Rectangle {
             vertical-stretch: 0;
             SummaryHeading {
                 title: "Sources";
-                icon: @image-url("../icons/folder.svg");
+                icon: Icons.folder;
                 view_all => { root.view_all_sources_clicked(); }
             }
             ScrollView {

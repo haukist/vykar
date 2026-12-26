@@ -1,4 +1,4 @@
-import { Style, Card, Icon, PageFrame, HeadingText } from "style.slint";
+import { Style, AppIcon, Icon, PageFrame, HeadingText } from "style.slint";
 
 // A centred card over the dimmed window: icon and title, then the children.
 // Rendered inside MainWindow rather than as a separate OS window, which window
@@ -9,7 +9,7 @@ export component ModalDialog inherits PopupWindow {
     in property <length> host-width;
     in property <length> host-height;
     in property <string> title;
-    in property <image> icon;
+    in property <AppIcon> icon;
     in property <color> icon_tone: Style.secondary;
 
     x: 0px;
@@ -20,15 +20,24 @@ export component ModalDialog inherits PopupWindow {
 
     Rectangle {
         background: Style.backdrop;
-        Card {
+        // Fluent 2 ContentDialog surface with soft elevation shadow.
+        Rectangle {
             width: min(460px, root.width - 32px);
             height: content.preferred-height;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
+            background: Style.dialog_bg;
+            border-radius: Style.card_radius;
+            border-width: 1px;
+            border-color: Style.card_border;
+            drop-shadow-blur: Style.is_win ? 32px : 0px;
+            drop-shadow-offset-y: Style.is_win ? 8px : 0px;
+            drop-shadow-color: Style.is_win ? #00000050 : transparent;
+
             content := PageFrame {
                 HorizontalLayout {
-                    spacing: 8px;
-                    Icon { source: root.icon; colorize: root.icon_tone; }
+                    spacing: 10px;
+                    Icon { icon: root.icon; colorize: root.icon_tone; }
                     HeadingText {
                         text: root.title;
                         horizontal-stretch: 1;

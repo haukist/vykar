@@ -1,5 +1,5 @@
 import { TextLink } from "../components/text_link.slint";
-import { Style, PageTitle, SectionCard, Note, Hint, ErrorText, PageFrame } from "../components/style.slint";
+import { Style, Icons, PageTitle, SectionCard, Note, Hint, ErrorText, PageFrame } from "../components/style.slint";
 import { Page, Pages } from "../components/types.slint";
 import { HorizontalBox, Button, TextEdit } from "std-widgets.slint";
 
@@ -48,7 +48,7 @@ export component AdvancedPage inherits Rectangle {
 
         SectionCard {
             title: "Configuration file";
-            icon: @image-url("../icons/code.svg");
+            icon: Icons.code;
             badge: root.editor_dirty ? "Unsaved changes" : "";
             HorizontalLayout {
                 spacing: Style.section_gap;

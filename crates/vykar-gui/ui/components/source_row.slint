@@ -1,11 +1,11 @@
-import { Style, Disclosure } from "style.slint";
+import { Style, Disclosure, HoverSurface } from "style.slint";
 import { SourceInfo } from "types.slint";
 
 component DetailBlock inherits VerticalLayout {
     in property <string> label;
     in property <string> value;
     spacing: 2px;
-    Text { text: root.label; font-weight: 700; color: Style.secondary; }
+    Text { text: root.label; font-weight: Style.semibold; color: Style.secondary; }
     Text { text: root.value; wrap: word-wrap; }
 }
 
@@ -52,27 +52,32 @@ export component SourceRow inherits Rectangle {
     VerticalLayout {
         spacing: 0px;
         // Header row — always visible
-        HorizontalLayout {
-            padding: 8px;
-            spacing: 16px;
-            TouchArea {
-                horizontal-stretch: 1;
-                mouse-cursor: pointer;
-                clicked => { root.toggle_expanded(); }
-                HorizontalLayout {
-                    spacing: 12px;
-                    Disclosure { expanded: root.source.expanded; width: 14px; }
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        spacing: 4px;
-                        Text { text: root.source.label; font-weight: 700; wrap: word-wrap; }
-                        if !root.source.expanded: Text {
-                            text: root.source.paths;
-                            color: Style.secondary;
-                            overflow: elide;
-                        }
+        Rectangle {
+            HoverSurface {
+                hover: header_touch.has-hover;
+                pressed: header_touch.pressed;
+                radius: 6px;
+            }
+            HorizontalLayout {
+                padding: 8px;
+                spacing: 12px;
+                Disclosure { expanded: root.source.expanded; size: Style.is_win ? 12px : 14px; }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 4px;
+                    Text { text: root.source.label; font-weight: Style.semibold; wrap: word-wrap; }
+                    if !root.source.expanded: Text {
+                        text: root.source.paths;
+                        color: Style.secondary;
+                        overflow: elide;
                     }
                 }
+            }
+            header_touch := TouchArea {
+                width: 100%;
+                height: 100%;
+                mouse-cursor: pointer;
+                clicked => { root.toggle_expanded(); }
             }
         }
         // Expanded detail section

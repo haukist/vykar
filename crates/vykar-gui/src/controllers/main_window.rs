@@ -808,7 +808,7 @@ fn wire_snapshots(ui: &MainWindow, app_tx: &Sender<AppCommand>) {
                 &first.snapshot_id,
                 &second.snapshot_id,
             );
-            let _ = dw.show();
+            let _ = crate::windows_theme::show_window(&dw);
         }
 
         let _ = tx.send(AppCommand::DiffSnapshots {

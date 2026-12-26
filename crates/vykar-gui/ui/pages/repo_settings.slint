@@ -3,7 +3,7 @@ import { CompressionFields, PassphraseSourceBox } from "../components/compressio
 import { PasscommandField } from "../components/passcommand.slint";
 import { RetentionFields, ScheduleFields } from "../components/policy.slint";
 import { Page, Pages } from "../components/types.slint";
-import { Note, Hint, Style, PageScroll, GroupBreak, DetailRow, SectionCard, PageFrame } from "../components/style.slint";
+import { Note, Hint, Style, Icons, PageScroll, GroupBreak, DetailRow, SectionCard, PageFrame } from "../components/style.slint";
 import { Button, CheckBox, LineEdit } from "std-widgets.slint";
 import { RepoInfo } from "../components/types.slint";
 import { FormState } from "../components/config_forms.slint";
@@ -62,7 +62,7 @@ export component RepoSettingsPage inherits Rectangle {
             changed identity => { self.content-y = 0px; root.open_row = 0; }
             if root.forms_ok: SectionCard {
                 title: "Location";
-                icon: @image-url("../icons/drive.svg");
+                icon: Icons.drive;
                 badge: FormState.rs_backend;
                 DetailRow {
                     label: FormState.rs_connection == 0 ? "Path" : "URL";
@@ -117,7 +117,7 @@ export component RepoSettingsPage inherits Rectangle {
             if root.forms_ok: settings := SectionCard {
                 title: "Global or custom settings";
                 hint: "Each setting follows Global settings unless you customize it for this repository.";
-                icon: @image-url("../icons/settings.svg");
+                icon: Icons.settings;
                 Timer {
                     running: root.policy_target != Page.home;
                     interval: 1ms;
@@ -293,7 +293,7 @@ export component RepoSettingsPage inherits Rectangle {
 
             SectionCard {
                 title: "Maintenance";
-                icon: @image-url("../icons/maintenance.svg");
+                icon: Icons.maintenance;
                 GridLayout {
                     spacing: 8px;
                     Row {
@@ -327,7 +327,7 @@ export component RepoSettingsPage inherits Rectangle {
 
             SectionCard {
                 title: "Remove repository";
-                icon: @image-url("../icons/remove.svg");
+                icon: Icons.remove;
                 Note { text: "Removes this entry from the configuration file. No backup data is deleted."; }
                 HorizontalLayout {
                     alignment: start;

@@ -95,16 +95,16 @@ pub(crate) fn guard(ui: &MainWindow, destination: Destination) -> bool {
         Verdict::Proceed => false,
         Verdict::WaitForSave => {
             ui.set_quit_after_save(true);
-            let _ = ui.show();
+            let _ = crate::windows_theme::show_window(ui);
             true
         }
         Verdict::Swallow => {
-            let _ = ui.show();
+            let _ = crate::windows_theme::show_window(ui);
             true
         }
         Verdict::Ask => {
             PENDING.set(Some(Pending::Asking(destination)));
-            let _ = ui.show();
+            let _ = crate::windows_theme::show_window(ui);
             ui.invoke_show_unsaved();
             true
         }

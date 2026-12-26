@@ -1,6 +1,6 @@
 import { RepoErrorBanner } from "../components/repo_banner.slint";
 import { RepoInfo, Page, Pages } from "../components/types.slint";
-import { PageTitle, SectionCard, PageFrame } from "../components/style.slint";
+import { Style, Icons, PageTitle, SectionCard, PageFrame } from "../components/style.slint";
 import { HorizontalBox, Button, StandardTableView } from "std-widgets.slint";
 
 export component SnapshotsPage inherits Rectangle {
@@ -59,67 +59,76 @@ export component SnapshotsPage inherits Rectangle {
         if !root.repo.has_error: SectionCard {
             vertical-stretch: 1;
             title: "Snapshot history";
-            icon: @image-url("../icons/history.svg");
+            icon: Icons.history;
             badge: root.selected_count > 0 ? root.selected_count + " selected" : "";
             hint: "Select one snapshot to restore files or two to compare changes.";
 
             // Right-click a row for the same actions as the toolbar below.
-            ContextMenuArea {
+            Rectangle {
                 vertical-stretch: 1;
-                Menu {
-                    MenuItem {
-                        title: "Restore";
-                        enabled: root.can_restore;
-                        activated => { root.restore_selected(); }
-                    }
-                    MenuItem {
-                        title: "Compare";
-                        enabled: root.can_compare;
-                        activated => { root.diff_selected(); }
-                    }
-                    MenuItem {
-                        title: "Mount";
-                        enabled: root.can_mount;
-                        activated => { root.mount_selected(); }
-                    }
-                    MenuSeparator {}
-                    MenuItem {
-                        title: "Delete";
-                        enabled: root.can_delete;
-                        activated => { root.delete_selected(); }
-                    }
-                }
+                border-radius: Style.is_win ? 6px : 0px;
+                border-width: Style.is_win ? 1px : 0px;
+                border-color: Style.divider;
+                clip: Style.is_win;
 
-                snapshot-table := StandardTableView {
+                ContextMenuArea {
                     width: 100%;
                     height: 100%;
-                    columns: [
-                        { title: "ID", min-width: 96px },
-                        { title: "Time", min-width: 142px },
-                        { title: "Host", min-width: 65px },
-                        { title: "Source", min-width: 90px },
-                        { title: "Files", min-width: 72px },
-                        { title: "Original size", min-width: 110px },
-                        { title: "Added", min-width: 96px },
-                    ];
-                    rows: root.snapshot_rows;
-                    sort-ascending(col-idx) => { root.sort_ascending(col-idx); }
-                    sort-descending(col-idx) => { root.sort_descending(col-idx); }
-                    row-pointer-event(idx, ev, pos) => {
-                        if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
-                            root.row_clicked(idx,
-                                ev.modifiers.control || ev.modifiers.meta,
-                                ev.modifiers.shift);
+                    Menu {
+                        MenuItem {
+                            title: "Restore";
+                            enabled: root.can_restore;
+                            activated => { root.restore_selected(); }
+                        }
+                        MenuItem {
+                            title: "Compare";
+                            enabled: root.can_compare;
+                            activated => { root.diff_selected(); }
+                        }
+                        MenuItem {
+                            title: "Mount";
+                            enabled: root.can_mount;
+                            activated => { root.mount_selected(); }
+                        }
+                        MenuSeparator {}
+                        MenuItem {
+                            title: "Delete";
+                            enabled: root.can_delete;
+                            activated => { root.delete_selected(); }
                         }
                     }
-                    // Suppress the widget's native single-row highlight: it conflicts
-                    // with our own "● " prefix marker. The widget calls set-current-row
-                    // on click which writes current-row and fires this callback; a
-                    // direct assignment back to -1 bypasses set-current-row so it
-                    // doesn't recurse.
-                    current-row-changed(r) => {
-                        if (r != -1) {
-                            snapshot-table.current-row = -1;
+
+                    snapshot-table := StandardTableView {
+                        width: 100%;
+                        height: 100%;
+                        columns: [
+                            { title: "ID", min-width: 96px },
+                            { title: "Time", min-width: 142px },
+                            { title: "Host", min-width: 65px },
+                            { title: "Source", min-width: 90px },
+                            { title: "Files", min-width: 72px },
+                            { title: "Original size", min-width: 110px },
+                            { title: "Added", min-width: 96px },
+                        ];
+                        rows: root.snapshot_rows;
+                        sort-ascending(col-idx) => { root.sort_ascending(col-idx); }
+                        sort-descending(col-idx) => { root.sort_descending(col-idx); }
+                        row-pointer-event(idx, ev, pos) => {
+                            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                                root.row_clicked(idx,
+                                    ev.modifiers.control || ev.modifiers.meta,
+                                    ev.modifiers.shift);
+                            }
+                        }
+                        // Suppress the widget's native single-row highlight: it conflicts
+                        // with our own "● " prefix marker. The widget calls set-current-row
+                        // on click which writes current-row and fires this callback; a
+                        // direct assignment back to -1 bypasses set-current-row so it
+                        // doesn't recurse.
+                        current-row-changed(r) => {
+                            if (r != -1) {
+                                snapshot-table.current-row = -1;
+                            }
                         }
                     }
                 }

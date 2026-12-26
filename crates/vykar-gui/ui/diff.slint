@@ -3,6 +3,7 @@ import { Button, StandardTableView, Palette } from "std-widgets.slint";
 
 export component DiffWindow inherits Window {
     default-font-family: Style.ui_font;
+    background: Style.window_bg;
     in-out property <string> repo_name;
     // The requested pair while loading, the resolved one once compared.
     in-out property <string> base_snapshot;
@@ -38,18 +39,27 @@ export component DiffWindow inherits Window {
                 vertical-alignment: center;
             }
 
-            if root.diff_rows.length > 0: StandardTableView {
+            if root.diff_rows.length > 0: Rectangle {
                 vertical-stretch: 1;
-                columns: [
-                    { title: "Change", width: 110px },
-                    { title: "Path", horizontal-stretch: 1 },
-                    { title: "Old size", width: 130px },
-                    { title: "New size", width: 130px },
-                    { title: "Delta", width: 130px },
-                ];
-                rows: root.diff_rows;
-                sort-ascending(col-idx) => { root.sort_ascending(col-idx); }
-                sort-descending(col-idx) => { root.sort_descending(col-idx); }
+                border-radius: Style.is_win ? 6px : 0px;
+                border-width: Style.is_win ? 1px : 0px;
+                border-color: Style.divider;
+                clip: Style.is_win;
+
+                StandardTableView {
+                    width: 100%;
+                    height: 100%;
+                    columns: [
+                        { title: "Change", width: 110px },
+                        { title: "Path", horizontal-stretch: 1 },
+                        { title: "Old size", width: 130px },
+                        { title: "New size", width: 130px },
+                        { title: "Delta", width: 130px },
+                    ];
+                    rows: root.diff_rows;
+                    sort-ascending(col-idx) => { root.sort_ascending(col-idx); }
+                    sort-descending(col-idx) => { root.sort_descending(col-idx); }
+                }
             }
         }
 

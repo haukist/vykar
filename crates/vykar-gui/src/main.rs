@@ -36,6 +36,7 @@ mod tray;
 mod ui_state;
 mod update_check;
 mod view_models;
+mod windows_theme;
 mod worker;
 use messages::{AppCommand, UiEvent};
 
@@ -165,7 +166,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     let start_hidden = autostart::should_start_hidden(gui_state.start_in_background, autostart_on);
     match autostart::initial_window(start_hidden, tray_ready, autostart::is_login_launch()) {
-        autostart::InitialWindow::Show => ui.show()?,
+        autostart::InitialWindow::Show => windows_theme::show_window(&ui)?,
         autostart::InitialWindow::Hide => {}
         autostart::InitialWindow::AwaitTray => {
             let ui_weak = ui.as_weak();
@@ -173,7 +174,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 if !tray::is_installed()
                     && let Some(ui) = ui_weak.upgrade()
                 {
-                    let _ = ui.show();
+                    let _ = windows_theme::show_window(&ui);
                 }
             });
         }

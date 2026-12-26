@@ -6,7 +6,7 @@ import { AdvancedNote } from "../components/advanced_note.slint";
 import { CompressionFields, PassphraseSourceBox } from "../components/compression.slint";
 import { PasscommandField } from "../components/passcommand.slint";
 import { OverrideList } from "../components/policy.slint";
-import { Note, PageScroll, SectionCard, PageFrame } from "../components/style.slint";
+import { Icons, Note, PageScroll, SectionCard, PageFrame } from "../components/style.slint";
 import { PatternList } from "../components/pattern_list.slint";
 
 export component DefaultsPage inherits Rectangle {
@@ -38,7 +38,7 @@ export component DefaultsPage inherits Rectangle {
             }
             if !root.source_defaults: SectionCard {
                 title: "Passphrase";
-                icon: @image-url("../icons/lock.svg");
+                icon: Icons.lock;
                 Note {
                     text: FormState.default_passphrase_scope + " This changes how Vykar obtains the passphrase, not the passphrase itself.";
                 }
@@ -76,7 +76,7 @@ export component DefaultsPage inherits Rectangle {
             }
             if !root.source_defaults: SectionCard {
                 title: "Compression";
-                icon: @image-url("../icons/compress.svg");
+                icon: Icons.compress;
                 if FormState.defaults_compression_readonly != "": AdvancedNote {
                     text: FormState.defaults_compression_readonly;
                     open_advanced => { root.open_advanced(); }
@@ -94,7 +94,7 @@ export component DefaultsPage inherits Rectangle {
             }
             if root.source_defaults && FormState.defaults_source_readonly == "": SectionCard {
                 title: "Exclude patterns";
-                icon: @image-url("../icons/skip.svg");
+                icon: Icons.skip;
                 Note { text: "These patterns apply to every source. You can add more patterns for individual sources."; }
                 PatternList {
                     items: FormState.default_patterns;
@@ -107,7 +107,7 @@ export component DefaultsPage inherits Rectangle {
             }
             if root.source_defaults && FormState.defaults_source_readonly == "": SectionCard {
                 title: "Skip folders containing";
-                icon: @image-url("../icons/marker.svg");
+                icon: Icons.marker;
                 Note { text: "Skip a folder if it contains any of these files. A custom list replaces the global list for that source."; }
                 PatternList {
                     items: FormState.default_markers;
@@ -120,7 +120,7 @@ export component DefaultsPage inherits Rectangle {
             }
             if root.source_defaults && FormState.defaults_source_readonly == "": SectionCard {
                 title: "File handling";
-                icon: @image-url("../icons/defaults.svg");
+                icon: Icons.defaults;
                 CheckBox {
                     text: "Stay on one file system";
                     checked <=> FormState.defaults.one_file_system;

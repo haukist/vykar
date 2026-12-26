@@ -1,31 +1,119 @@
 import { Palette, ScrollView } from "std-widgets.slint";
 
-export global Style {
-    out property <length> page_padding: 18px;
-    out property <length> section_gap: 12px;
-    out property <length> card_gap: 8px;
-    out property <length> card_padding: 12px;
-    // The label column of forms and setting rows.
-    out property <length> label_width: 145px;
-    // Use a family with distinct regular and bold faces on macOS.
-    out property <string> ui_font: Platform.os == OperatingSystemType.macos ? "Helvetica Neue" : "";
-    private property <bool> dark: Palette.color-scheme == ColorScheme.dark;
-    out property <brush> row_stripe: Palette.foreground.transparentize(94%);
-    out property <brush> card: dark ? Palette.alternate-background : #fff;
-    out property <color> secondary: dark ? #bdc3cc : #505863;
-    out property <color> link: dark ? #82caff : #005b9c;
-    out property <color> warning: dark ? #ffcf75 : #875000;
-    out property <color> error: dark ? #ff9999 : #aa2020;
-    // Card borders and dividers.
-    out property <brush> divider: Palette.foreground.transparentize(88%);
-    out property <color> backdrop: #00000080;
-    out property <brush> sidebar: Palette.background.darker(0.04);
+export struct AppIcon {
+    image: image,
+    glyph: string,
 }
 
-// The 16px bold text of section and dialog headings.
+export global Icons {
+    out property <AppIcon> none: {};
+    out property <AppIcon> overview:      { image: @image-url("../icons/overview.svg"),      glyph: "\u{E80A}" };
+    out property <AppIcon> drive:         { image: @image-url("../icons/drive.svg"),         glyph: "\u{EDA2}" };
+    out property <AppIcon> folder:        { image: @image-url("../icons/folder.svg"),        glyph: "\u{E8B7}" };
+    out property <AppIcon> calendar:      { image: @image-url("../icons/calendar.svg"),      glyph: "\u{E787}" };
+    out property <AppIcon> archive:       { image: @image-url("../icons/archive.svg"),       glyph: "\u{E7B8}" };
+    out property <AppIcon> skip:          { image: @image-url("../icons/skip.svg"),          glyph: "\u{F140}" };
+    out property <AppIcon> lock:          { image: @image-url("../icons/lock.svg"),          glyph: "\u{E72E}" };
+    out property <AppIcon> code:          { image: @image-url("../icons/code.svg"),          glyph: "\u{E943}" };
+    out property <AppIcon> log:           { image: @image-url("../icons/log.svg"),           glyph: "\u{E8A5}" };
+    out property <AppIcon> settings:      { image: @image-url("../icons/settings.svg"),      glyph: "\u{E713}" };
+    out property <AppIcon> plus:          { image: @image-url("../icons/plus.svg"),          glyph: "\u{E710}" };
+    out property <AppIcon> remove:        { image: @image-url("../icons/remove.svg"),        glyph: "\u{E74D}" };
+    out property <AppIcon> search:        { image: @image-url("../icons/search.svg"),        glyph: "\u{E721}" };
+    out property <AppIcon> warning:       { image: @image-url("../icons/warning.svg"),       glyph: "\u{E7BA}" };
+    out property <AppIcon> history:       { image: @image-url("../icons/history.svg"),       glyph: "\u{E81C}" };
+    out property <AppIcon> compress:      { image: @image-url("../icons/compress.svg"),      glyph: "\u{F012}" };
+    out property <AppIcon> connection:    { image: @image-url("../icons/connection.svg"),    glyph: "\u{E774}" };
+    out property <AppIcon> custom:        { image: @image-url("../icons/custom.svg"),        glyph: "\u{E70F}" };
+    out property <AppIcon> defaults:      { image: @image-url("../icons/defaults.svg"),      glyph: "\u{E9E9}" };
+    out property <AppIcon> maintenance:   { image: @image-url("../icons/maintenance.svg"),   glyph: "\u{E90F}" };
+    out property <AppIcon> marker:        { image: @image-url("../icons/marker.svg"),        glyph: "\u{E8EC}" };
+    out property <AppIcon> chevron_down:  { image: @image-url("../icons/chevron-down.svg"),  glyph: "\u{E70D}" };
+    out property <AppIcon> chevron_right: { image: @image-url("../icons/chevron-right.svg"), glyph: "\u{E76C}" };
+    out property <AppIcon> check:         { image: @image-url("../icons/check.svg"),         glyph: "\u{E73E}" };
+}
+
+export global Style {
+    out property <bool> is_win: Platform.os == OperatingSystemType.windows;
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+    // Set to true by Rust once Windows 11 DWM Mica (`DWMSBT_MAINWINDOW`) is active.
+    in-out property <bool> mica_active: false;
+
+    out property <length> page_padding: is_win ? 24px : 18px;
+    out property <length> section_gap: is_win ? 14px : 12px;
+    out property <length> card_gap: is_win ? 10px : 8px;
+    out property <length> card_padding: is_win ? 16px : 12px;
+    out property <length> card_radius: is_win ? 8px : 10px;
+    // The label column of forms and setting rows.
+    out property <length> label_width: 145px;
+    // Fluent 2 uses SemiBold (600) rather than heavy Bold (700) for headings and labels.
+    out property <int> semibold: is_win ? 600 : 700;
+
+    // Populated at startup by Rust (`windows_theme`) so Windows 11 uses
+    // Segoe UI Variable Text / Cascadia Mono / Segoe Fluent Icons with clean fallbacks.
+    in-out property <string> ui_font: Platform.os == OperatingSystemType.macos
+        ? "Helvetica Neue" : is_win ? "Segoe UI" : "";
+    in-out property <string> mono_font: Platform.os == OperatingSystemType.macos
+        ? "Menlo" : is_win ? "Consolas" : "DejaVu Sans Mono";
+    in-out property <string> icon_font: "";
+
+    // Window & Fluent 2 layer hierarchy:
+    //   Mica / SolidBase -> Content Layer -> Card -> ContentDialog
+    out property <brush> window_bg: is_win
+        ? (mica_active ? transparent : (dark ? #202020 : #F3F3F3))
+        : Palette.background;
+    out property <brush> sidebar: is_win ? transparent : Palette.background.darker(0.04);
+    out property <brush> layer_bg: is_win
+        ? (mica_active
+            ? (dark ? #3A3A3A48 : #FFFFFF8A)
+            : (dark ? #272727 : #F9F9F9))
+        : transparent;
+    out property <brush> layer_border: is_win
+        ? (dark ? #FFFFFF12 : #0000000F)
+        : transparent;
+    out property <brush> card: is_win
+        ? (dark ? #FFFFFF0D : #FFFFFFC8)
+        : (dark ? Palette.alternate-background : #fff);
+    // Subtle top-catchlight elevation border on Windows 11 cards.
+    out property <brush> card_border: is_win
+        ? (dark
+            ? @linear-gradient(180deg, #FFFFFF1C 0%, #FFFFFF0A 14%, #00000028 100%)
+            : @linear-gradient(180deg, #0000000C 0%, #00000012 88%, #0000001E 100%))
+        : divider;
+    out property <brush> dialog_bg: is_win
+        ? (dark ? #2C2C2C : #FFFFFF)
+        : card;
+    out property <brush> row_stripe: is_win
+        ? (dark ? #FFFFFF08 : #00000006)
+        : Palette.foreground.transparentize(94%);
+
+    // Semantic text & status palette (WCAG 2.2 >= 4.5:1 on both light and dark).
+    out property <color> secondary: is_win
+        ? (dark ? #C5CBD4 : #525B66)
+        : (dark ? #bdc3cc : #505863);
+    out property <color> link: is_win
+        ? (dark ? #76C7FF : #005FB8)
+        : (dark ? #82caff : #005b9c);
+    out property <color> warning: is_win
+        ? (dark ? #FFD866 : #8A5100)
+        : (dark ? #ffcf75 : #875000);
+    out property <color> error: is_win
+        ? (dark ? #FF99A4 : #C42B1C)
+        : (dark ? #ff9999 : #aa2020);
+    out property <color> success: dark ? #6CCB5F : #0F7B0F;
+    out property <brush> accent: Palette.accent-background;
+
+    // Card dividers and dialog backdrop.
+    out property <brush> divider: is_win
+        ? (dark ? #FFFFFF14 : #00000010)
+        : Palette.foreground.transparentize(88%);
+    out property <color> backdrop: is_win ? #00000066 : #00000080;
+}
+
+// The 16px heading text of section and dialog headings.
 export component HeadingText inherits Text {
     font-size: 16px;
-    font-weight: 700;
+    font-weight: Style.semibold;
     wrap: word-wrap;
 }
 
@@ -41,9 +129,12 @@ export component HoverSurface inherits Rectangle {
     in property <bool> pressed;
     in property <bool> selected;
     in property <brush> tone: Palette.foreground;
+    in property <length> radius: 4px;
     background: root.tone;
-    border-radius: 4px;
-    opacity: root.pressed ? 0.30 : root.selected ? 0.14 : root.hover ? 0.08 : 0;
+    border-radius: root.radius;
+    opacity: Style.is_win
+        ? (root.pressed ? 0.05 : root.selected ? 0.09 : root.hover ? 0.06 : 0)
+        : (root.pressed ? 0.30 : root.selected ? 0.14 : root.hover ? 0.08 : 0);
     animate opacity { duration: 120ms; }
 }
 
@@ -61,7 +152,7 @@ export component GroupBreak inherits Rectangle {
 export component StripedRow inherits Rectangle {
     in property <int> row_index;
     background: mod(root.row_index, 2) == 1 ? Style.row_stripe : transparent;
-    border-radius: 3px;
+    border-radius: Style.is_win ? 4px : 3px;
 }
 
 // Let overlay scrollbars use the page margin without moving the card edge.
@@ -74,7 +165,7 @@ export component PageScroll inherits Rectangle {
     }
     scroll := ScrollView {
         x: 0px;
-        width: root.width + 10px;
+        width: root.width + (Style.is_win ? 14px : 10px);
         VerticalLayout {
             x: 0px;
             width: min(root.width, scroll.visible-width);
@@ -103,39 +194,65 @@ export component ErrorText inherits Text {
 }
 
 export component PageTitle inherits Text {
-    font-weight: 700;
-    font-size: 20px;
+    font-weight: Style.semibold;
+    font-size: Style.is_win ? 26px : 20px;
     horizontal-stretch: 1;
     vertical-alignment: center;
     overflow: elide;
 }
 
-export component Icon inherits Image {
-    width: 18px;
-    min-height: self.width;
-    preferred-height: self.width;
-    image-fit: contain;
-    colorize: Style.secondary;
+export component Icon inherits Rectangle {
+    in property <AppIcon> icon;
+    in property <brush> colorize: Style.secondary;
+    in property <length> size: 18px;
+    width: root.size;
+    min-height: root.size;
+    preferred-height: root.size;
+    private property <bool> use_font: Style.icon_font != "" && root.icon.glyph != "";
+
+    if root.use_font: Text {
+        width: 100%;
+        height: 100%;
+        text: root.icon.glyph;
+        font-family: Style.icon_font;
+        font-size: root.size;
+        color: root.colorize;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+
+    if !root.use_font && root.icon.image.width > 0: Image {
+        width: root.size;
+        height: root.size;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: root.icon.image;
+        image-fit: contain;
+        colorize: root.colorize;
+        accessible-role: none;
+    }
 }
 
 // The expand or collapse chevron of a disclosure row.
 export component Disclosure inherits Icon {
     in property <bool> expanded;
-    width: 16px;
-    source: root.expanded ? @image-url("../icons/chevron-down.svg") : @image-url("../icons/chevron-right.svg");
+    size: Style.is_win ? 12px : 16px;
+    icon: root.expanded ? Icons.chevron_down : Icons.chevron_right;
 }
 
 export component Card inherits Rectangle {
     background: Style.card;
-    border-radius: 10px;
+    border-radius: Style.card_radius;
     border-width: 1px;
-    border-color: Style.divider;
+    border-color: Style.card_border;
 }
 
 export component Banner inherits Card {
     in property <color> tone: Style.warning;
-    border-color: root.tone.transparentize(55%);
-    background: root.tone.transparentize(90%);
+    border-radius: Style.is_win ? 6px : Style.card_radius;
+    border-color: root.tone.transparentize(Style.is_win ? 60% : 55%);
+    background: root.tone.transparentize(Style.is_win ? (Style.dark ? 84% : 88%) : 90%);
     vertical-stretch: 0;
 }
 
@@ -144,13 +261,21 @@ export component Badge inherits VerticalLayout {
     in property <color> tone: Style.secondary;
     alignment: center;
     Rectangle {
-        background: root.tone.transparentize(90%);
-        border-radius: self.height / 2;
+        background: root.tone.transparentize(Style.is_win ? 88% : 90%);
+        border-radius: Style.is_win ? 4px : self.height / 2;
+        border-width: Style.is_win ? 1px : 0px;
+        border-color: root.tone.transparentize(74%);
         HorizontalLayout {
-            padding: 3px;
-            padding-left: 9px;
-            padding-right: 9px;
-            Text { text: root.text; color: root.tone; font-size: 12px; }
+            padding-top: 2px;
+            padding-bottom: 2px;
+            padding-left: 8px;
+            padding-right: 8px;
+            Text {
+                text: root.text;
+                color: root.tone;
+                font-size: Style.is_win ? 11px : 12px;
+                font-weight: Style.is_win ? Style.semibold : 400;
+            }
         }
     }
 }
@@ -191,7 +316,7 @@ export component LabeledValue inherits HorizontalLayout {
     in property <string> value;
     in property <color> value_color: Palette.foreground;
     spacing: 4px;
-    Text { text: root.label; vertical-alignment: center; font-weight: 700; }
+    Text { text: root.label; vertical-alignment: center; font-weight: Style.semibold; }
     Text { text: root.value; vertical-alignment: center; overflow: elide; color: root.value_color; }
 }
 
@@ -206,10 +331,10 @@ export component WindowFooter inherits HorizontalLayout {
 
 export component SectionHeading inherits HorizontalLayout {
     in property <string> title;
-    in property <image> icon;
+    in property <AppIcon> icon;
     in property <string> badge;
     spacing: 8px;
-    if root.icon.width > 0: Icon { source: root.icon; }
+    if root.icon.glyph != "" || root.icon.image.width > 0: Icon { icon: root.icon; size: Style.is_win ? 16px : 18px; }
     HeadingText { text: root.title; vertical-alignment: center; }
     // Keep the heading height stable as badges appear and disappear.
     Badge { visible: root.badge != ""; text: root.badge; }
@@ -219,7 +344,7 @@ export component SectionHeading inherits HorizontalLayout {
 
 export component SectionCard inherits ContentCard {
     in property <string> title;
-    in property <image> icon;
+    in property <AppIcon> icon;
     in property <string> badge;
     in property <string> hint;
     accessible-role: groupbox;

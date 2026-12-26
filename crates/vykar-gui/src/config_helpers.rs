@@ -141,11 +141,7 @@ fn create_starter_config(user_path: Option<PathBuf>) -> io::Result<Option<PathBu
 }
 
 fn pick_config_or_exit() -> PathBuf {
-    match tinyfiledialogs::open_file_dialog(
-        "Open vykar config",
-        "",
-        Some((&["*.yaml", "*.yml"], "YAML files")),
-    ) {
+    match crate::dialog::open_yaml_file("Open vykar config") {
         Some(p) => PathBuf::from(p),
         None => exit_no_config(),
     }

@@ -1,4 +1,4 @@
-import { SectionCard, Style, ErrorText } from "style.slint";
+import { SectionCard, Style, Icons, ErrorText } from "style.slint";
 import { LineEdit } from "std-widgets.slint";
 import { FormState } from "config_forms.slint";
 import { AdvancedNote } from "advanced_note.slint";
@@ -12,7 +12,7 @@ export component SourcesStep inherits VerticalLayout {
 
     SectionCard {
         title: "Folders";
-        icon: @image-url("../icons/folder.svg");
+        icon: Icons.folder;
         hint: "Choose folders to back up together as one source. You can add more folders later.";
 
         if root.blocked != "": AdvancedNote {
@@ -32,7 +32,7 @@ export component SourcesStep inherits VerticalLayout {
 
     SectionCard {
         title: "Name";
-        icon: @image-url("../icons/custom.svg");
+        icon: Icons.custom;
         hint: "Use this name to identify snapshots of this group of folders.";
         LineEdit {
             accessible-label: "Name";

@@ -1,4 +1,4 @@
-import { Icon, StripedRow, Note, Style } from "style.slint";
+import { Icons, Icon, StripedRow, Note, Style } from "style.slint";
 import { Button, LineEdit } from "std-widgets.slint";
 
 // A trash-icon button with a tooltip.
@@ -18,7 +18,8 @@ export component RemoveButton inherits Rectangle {
         Tooltip { text: @markdown("\{root.tooltip}"); }
     }
     Icon {
-        source: @image-url("../icons/remove.svg");
+        icon: Icons.remove;
+        size: Style.is_win ? 14px : 18px;
         opacity: root.enabled ? 1 : 0.4;
     }
 }

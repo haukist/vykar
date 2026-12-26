@@ -20,7 +20,7 @@ vykar-core = { workspace = true, features = ["backend-sftp", "mount"] }
 vykar-common.workspace = true
 vykar-types.workspace = true
 opener = "0.9"
-slint = { version = "~1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-skia", "accessibility", "system-tray"] }
+slint = { version = "~1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-skia", "accessibility", "system-tray", "raw-window-handle-06"] }
 crossbeam-channel.workspace = true
 tinyfiledialogs = "3"
 chrono.workspace = true
@@ -39,8 +39,11 @@ zbus = { version = "5", default-features = false, features = ["async-io"] }
 futures-lite = "2"
 
 [target.'cfg(target_os = "windows")'.dependencies]
+# Used with `slint/raw-window-handle-06` in `windows_theme` to extract the Win32 HWND for DWM Mica.
+raw-window-handle = "0.6"
+rfd = { version = "0.18", default-features = false, features = ["common-controls-v6"] }
 winreg = "0.56"
-windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_UI_Controls", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

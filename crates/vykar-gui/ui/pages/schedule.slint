@@ -1,6 +1,6 @@
 import { TextLink } from "../components/text_link.slint";
 import { OverrideList, ScheduleFields } from "../components/policy.slint";
-import { PageScroll, SectionCard, Hint, PageFrame } from "../components/style.slint";
+import { Icons, PageScroll, SectionCard, Hint, PageFrame } from "../components/style.slint";
 import { Page, Pages } from "../components/types.slint";
 import { FormState } from "../components/config_forms.slint";
 import { FormHeader } from "../components/form_header.slint";
@@ -36,7 +36,7 @@ export component SchedulePage inherits Rectangle {
         if FormState.loaded && FormState.unavailable == "": PageScroll {
             SectionCard {
                 title: "Global schedule";
-                icon: @image-url("../icons/calendar.svg");
+                icon: Icons.calendar;
                 ScheduleFields {
                     values <=> FormState.schedule;
                     open_advanced => { root.open_advanced(); }

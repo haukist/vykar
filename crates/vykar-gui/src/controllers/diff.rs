@@ -8,6 +8,7 @@ use super::LazyWindow;
 use crate::DiffWindow;
 use crate::messages::{DiffResultRow, DiffResults};
 use crate::view_models::{cmp_column, to_table_model};
+use crate::windows_theme;
 
 thread_local! {
     static DIFF_HANDLE: LazyWindow<DiffWindow> = const { LazyWindow::new() };
@@ -20,6 +21,7 @@ pub(crate) fn ensure_window() -> Option<DiffWindow> {
     DIFF_HANDLE.with(|handle| {
         handle.ensure(|| {
             let dw = DiffWindow::new().ok()?;
+            windows_theme::configure_window(&dw);
             wire_callbacks(&dw);
             Some(dw)
         })

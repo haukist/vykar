@@ -1,4 +1,4 @@
-import { Style, PageScroll, PageTitle, SectionCard, Icon, Badge, Divider, Hint, Note, PageFrame, HoverSurface } from "../components/style.slint";
+import { Style, AppIcon, Icons, PageScroll, PageTitle, SectionCard, Icon, Badge, Divider, Hint, Note, PageFrame, HoverSurface } from "../components/style.slint";
 import { Button, Palette } from "std-widgets.slint";
 import { RepoInfo, SourceInfo, Page, Pages } from "../components/types.slint";
 import { FormState } from "../components/config_forms.slint";
@@ -6,7 +6,7 @@ import { FormState } from "../components/config_forms.slint";
 // Keep the navigation and backup targets in separate layout cells.
 // Reserve the same trailing column in every section so values line up.
 component OverviewRow inherits HorizontalLayout {
-    in property <image> icon;
+    in property <AppIcon> icon;
     in property <string> name;
     in property <string> detail;
     in property <string> status;
@@ -25,14 +25,17 @@ component OverviewRow inherits HorizontalLayout {
         HoverSurface {
             hover: touch.has-hover;
             pressed: touch.pressed;
+            radius: Style.is_win ? 6px : 4px;
         }
         HorizontalLayout {
-            padding-right: root.automation ? root.action_width + 8px : 0px;
-            padding-top: 8px;
-            padding-bottom: 8px;
+            padding-left: Style.is_win ? 8px : 0px;
+            padding-right: root.automation ? root.action_width + 8px : (Style.is_win ? 8px : 0px);
+            padding-top: Style.is_win ? 10px : 8px;
+            padding-bottom: Style.is_win ? 10px : 8px;
             spacing: 12px;
             Icon {
-                source: root.failed ? @image-url("../icons/warning.svg") : root.icon;
+                icon: root.failed ? Icons.warning : root.icon;
+                size: Style.is_win ? 16px : 18px;
                 colorize: root.failed ? Style.error : Style.secondary;
             }
             VerticalLayout {
@@ -43,7 +46,7 @@ component OverviewRow inherits HorizontalLayout {
                 alignment: center;
                 Text {
                     text: root.name;
-                    font-weight: 700;
+                    font-weight: Style.semibold;
                     wrap: word-wrap;
                 }
                 if root.detail != "": Text {
@@ -135,7 +138,7 @@ export component HomePage inherits Rectangle {
                     spacing: 6px;
                     Text {
                         text: "No repositories yet";
-                        font-weight: 700;
+                        font-weight: Style.semibold;
                     }
                     Hint {
                         text: "Choose Add repository in the sidebar to set up your first repository.";
@@ -155,7 +158,7 @@ export component HomePage inherits Rectangle {
                     for repo[idx] in root.repo_model: VerticalLayout {
                         if idx > 0: Divider { }
                         OverviewRow {
-                            icon: @image-url("../icons/drive.svg");
+                            icon: Icons.drive;
                             name: repo.name;
                             detail: repo.url;
                             failed: repo.has_error;
@@ -179,7 +182,7 @@ export component HomePage inherits Rectangle {
                     for source[idx] in root.source_model: VerticalLayout {
                         if idx > 0: Divider { }
                         OverviewRow {
-                            icon: @image-url("../icons/folder.svg");
+                            icon: Icons.folder;
                             name: source.label;
                             detail: source.paths;
                             status: root.repo_loading ? "Loading snapshots…" : source.observation;
@@ -194,7 +197,7 @@ export component HomePage inherits Rectangle {
                     spacing: 4px;
                     Text {
                         text: "No sources yet";
-                        font-weight: 700;
+                        font-weight: Style.semibold;
                     }
                     Hint {
                         text: "Choose Add source in the sidebar to select folders to back up.";
@@ -218,7 +221,7 @@ export component HomePage inherits Rectangle {
                 hint: "When backups run and which snapshots to keep";
                 VerticalLayout {
                     OverviewRow {
-                        icon: @image-url("../icons/calendar.svg");
+                        icon: Icons.calendar;
                         automation: true;
                         name: Pages.name(Page.schedule);
                         status: !FormState.loaded ? "Loading…"
@@ -231,7 +234,7 @@ export component HomePage inherits Rectangle {
                     }
                     Divider { }
                     OverviewRow {
-                        icon: @image-url("../icons/archive.svg");
+                        icon: Icons.archive;
                         automation: true;
                         name: Pages.name(Page.retention);
                         status: !FormState.loaded ? "Loading…"

@@ -15,7 +15,7 @@ use crate::controllers::password_dialog;
 use crate::messages::{AppCommand, UiEvent};
 use crate::repo_helpers::send_log;
 use crate::{MainWindow, VykarTray};
-use crate::{autostart, scheduler, state, tray, ui_state, update_check, worker};
+use crate::{autostart, scheduler, state, tray, ui_state, update_check, windows_theme, worker};
 
 /// Create the main window and seed its initial (pre-worker) state.
 pub(crate) fn init_main_window(
@@ -23,6 +23,7 @@ pub(crate) fn init_main_window(
     initial_config_path: String,
 ) -> Result<MainWindow, slint::PlatformError> {
     let ui = MainWindow::new()?;
+    windows_theme::configure_window(&ui);
     if let (Some(w), Some(h)) = (gui_state.window_width, gui_state.window_height) {
         ui.window().set_size(slint::LogicalSize::new(w, h));
     }
@@ -37,16 +38,7 @@ pub(crate) fn init_main_window(
         initial_config_path,
     );
     ui.set_config_path("(loading…)".into());
-    ui.set_editor_font_family(
-        if cfg!(target_os = "macos") {
-            "Menlo"
-        } else if cfg!(target_os = "windows") {
-            "Consolas"
-        } else {
-            "DejaVu Sans Mono"
-        }
-        .into(),
-    );
+    ui.set_editor_font_family(windows_theme::mono_font_family().into());
     ui.set_status_text("Idle".into());
     ui.set_version_text(format!("v{}", env!("CARGO_PKG_VERSION")).into());
 

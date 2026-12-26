@@ -1,5 +1,5 @@
 import { TextLink } from "components/text_link.slint";
-import { Style, Banner, Icon, SectionCard, Divider, Hint, Note, ErrorText } from "components/style.slint";
+import { Style, Icons, Banner, Icon, SectionCard, Divider, Hint, Note, ErrorText } from "components/style.slint";
 import { VerticalBox, HorizontalBox, Button, ScrollView, Palette } from "std-widgets.slint";
 import { RepoInfo, RecentSnapshot, SourceInfo, Page, Pages, SetupStep, FindSnapshotGroup } from "components/types.slint";
 import { ModalDialog } from "components/modal_dialog.slint";
@@ -26,6 +26,7 @@ export { RepoInfo, RecentSnapshot, SourceInfo, Page, SetupStep, FindSnapshotGrou
 
 export component MainWindow inherits Window {
     default-font-family: Style.ui_font;
+    background: Style.window_bg;
     in-out property <string> config_path;
     in-out property <string> schedule_brief;
     in-out property <string> status_text;
@@ -270,7 +271,7 @@ export component MainWindow inherits Window {
         host-width: root.width;
         host-height: root.height;
         title: "Unsaved changes";
-        icon: @image-url("icons/warning.svg");
+        icon: Icons.warning;
         icon_tone: Style.warning;
         Text { text: "Save changes to " + root.page_title + "?"; wrap: word-wrap; }
         HorizontalBox {
@@ -317,24 +318,24 @@ export component MainWindow inherits Window {
 
             // Sidebar
             Rectangle {
-                width: 250px;
+                width: Style.is_win ? 252px : 250px;
                 background: Style.sidebar;
                 opacity: root.setup_active ? 0.5 : 1;
 
                 VerticalLayout {
-                    padding: 10px;
+                    padding: Style.is_win ? 8px : 10px;
                     spacing: 10px;
 
                     ScrollView {
                         vertical-stretch: 1;
                         VerticalLayout {
-                            spacing: 16px;
+                            spacing: Style.is_win ? 11px : 16px;
                             padding-right: 8px;
                             alignment: start;
 
                             SideBarItem {
                                 text: Pages.name(Page.home);
-                                icon: @image-url("icons/overview.svg");
+                                icon: Icons.overview;
                                 selected: root.home_shown;
                                 clicked => { root.select_page(Page.home); }
                             }
@@ -353,7 +354,7 @@ export component MainWindow inherits Window {
                                     SideBarItem {
                                         text: repo.name;
                                         failed: repo.has_error;
-                                        icon: repo.has_error ? @image-url("icons/warning.svg") : @image-url("icons/drive.svg");
+                                        icon: repo.has_error ? Icons.warning : Icons.drive;
                                         // Hover shows the error (if any) or the full repository URL.
                                         tooltip_text: repo.has_error ? repo.error : repo.url;
                                         clicked => {
@@ -383,7 +384,7 @@ export component MainWindow inherits Window {
                                 if FormState.loaded && root.source_nav_model.length == 0: Note { text: "No sources configured"; }
                                 for source[idx] in root.source_nav_model: SideBarItem {
                                     text: source.label;
-                                    icon: @image-url("icons/folder.svg");
+                                    icon: Icons.folder;
                                     tooltip_text: source.label;
                                     selected: root.current_page == Page.source
                                         && root.current_source_index == idx;
@@ -399,10 +400,10 @@ export component MainWindow inherits Window {
                             SideBarSection {
                                 title: "Global settings";
                                 for item in [
-                                    { page: Page.schedule, icon: @image-url("icons/calendar.svg") },
-                                    { page: Page.retention, icon: @image-url("icons/archive.svg") },
-                                    { page: Page.exclusions, icon: @image-url("icons/skip.svg") },
-                                    { page: Page.passphrase, icon: @image-url("icons/lock.svg") },
+                                    { page: Page.schedule, icon: Icons.calendar },
+                                    { page: Page.retention, icon: Icons.archive },
+                                    { page: Page.exclusions, icon: Icons.skip },
+                                    { page: Page.passphrase, icon: Icons.lock },
                                 ]: SideBarItem {
                                     text: Pages.name(item.page);
                                     icon: item.icon;
@@ -415,9 +416,9 @@ export component MainWindow inherits Window {
                             VerticalLayout {
                                 spacing: 2px;
                                 for item in [
-                                    { page: Page.advanced, icon: @image-url("icons/code.svg") },
-                                    { page: Page.log, icon: @image-url("icons/log.svg") },
-                                    { page: Page.settings, icon: @image-url("icons/settings.svg") },
+                                    { page: Page.advanced, icon: Icons.code },
+                                    { page: Page.log, icon: Icons.log },
+                                    { page: Page.settings, icon: Icons.settings },
                                 ]: SideBarItem {
                                     text: Pages.name(item.page);
                                     icon: item.icon;
@@ -436,11 +437,23 @@ export component MainWindow inherits Window {
                 }
             }
 
-            Rectangle { width: 1px; background: Style.divider; }
+            if !Style.is_win: Rectangle { width: 1px; background: Style.divider; }
 
-            // Page area
+            // Page area — on Windows 11, framed as an elevated rounded Fluent 2
+            // Layer floating over the DWM Mica backdrop.
             Rectangle {
                 horizontal-stretch: 1;
+
+                Rectangle {
+                    x: 0px;
+                    y: Style.is_win ? 4px : 0px;
+                    width: Style.is_win ? max(0px, parent.width - 8px) : parent.width;
+                    height: Style.is_win ? max(0px, parent.height - 4px) : parent.height;
+                    background: Style.layer_bg;
+                    border-radius: Style.is_win ? 8px : 0px;
+                    border-width: Style.is_win ? 1px : 0px;
+                    border-color: Style.layer_border;
+                    clip: true;
 
                 if !root.setup_active: Rectangle {
                     // Top-level Overview; also replaces the repo-scoped pages when
@@ -652,8 +665,8 @@ export component MainWindow inherits Window {
                     if root.setup_step != SetupStep.sources: SectionCard {
                         title: root.setup_step == SetupStep.repo_location ? "Location"
                             : root.setup_step == SetupStep.repo_passphrase ? "Repository access" : "Review your settings";
-                        icon: root.setup_step == SetupStep.repo_location ? @image-url("icons/drive.svg")
-                            : root.setup_step == SetupStep.repo_passphrase ? @image-url("icons/lock.svg") : @image-url("icons/log.svg");
+                        icon: root.setup_step == SetupStep.repo_location ? Icons.drive
+                            : root.setup_step == SetupStep.repo_passphrase ? Icons.lock : Icons.log;
                         if root.setup_step == SetupStep.repo_location: RepoLocationStep {
                             blocked: root.add_repository_blocked;
                             waiting: root.add_repository_waiting;
@@ -668,43 +681,50 @@ export component MainWindow inherits Window {
                         text: root.add_repository_waiting;
                     }
                 }
+                }
             }
         }
 
         // ── Footer ──
-        Divider { }
+        if !Style.is_win: Divider { }
 
-        if root.is_mount_active: Banner {
-            tone: Style.link;
-            HorizontalBox {
-                padding-left: Style.card_padding;
-                padding-right: Style.card_padding;
-                padding-top: 6px;
-                padding-bottom: 6px;
-                spacing: 8px;
-                HorizontalLayout {
-                    horizontal-stretch: 1;
-                    spacing: 4px;
-                    if root.mount_url == "": Text {
-                        text: "Loading…";
-                        vertical-alignment: center;
-                        color: Palette.foreground;
-                    }
-                    if root.mount_url != "": Text {
-                        text: "Serving at";
-                        vertical-alignment: center;
-                        color: Palette.foreground;
-                    }
-                    if root.mount_url != "": TextLink {
-                        text: root.mount_url;
-                        truncate: true;
+        if root.is_mount_active: HorizontalLayout {
+            padding-left: Style.is_win ? 8px : 0px;
+            padding-right: Style.is_win ? 8px : 0px;
+            padding-top: Style.is_win ? 6px : 0px;
+            Banner {
+                horizontal-stretch: 1;
+                tone: Style.link;
+                HorizontalBox {
+                    padding-left: Style.card_padding;
+                    padding-right: Style.card_padding;
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: 8px;
+                    HorizontalLayout {
                         horizontal-stretch: 1;
-                        clicked => { Platform.open-url(root.mount_url); }
+                        spacing: 4px;
+                        if root.mount_url == "": Text {
+                            text: "Loading…";
+                            vertical-alignment: center;
+                            color: Palette.foreground;
+                        }
+                        if root.mount_url != "": Text {
+                            text: "Serving at";
+                            vertical-alignment: center;
+                            color: Palette.foreground;
+                        }
+                        if root.mount_url != "": TextLink {
+                            text: root.mount_url;
+                            truncate: true;
+                            horizontal-stretch: 1;
+                            clicked => { Platform.open-url(root.mount_url); }
+                        }
                     }
-                }
-                Button {
-                    text: "Stop mount";
-                    clicked => { root.stop_mount_clicked(); }
+                    Button {
+                        text: "Stop mount";
+                        clicked => { root.stop_mount_clicked(); }
+                    }
                 }
             }
         }
@@ -719,17 +739,29 @@ export component MainWindow inherits Window {
         }
 
         HorizontalBox {
-            padding-left: 12px;
-            padding-right: 12px;
-            padding-top: 6px;
-            padding-bottom: 6px;
+            padding-left: Style.is_win ? 16px : 12px;
+            padding-right: Style.is_win ? 16px : 12px;
+            padding-top: Style.is_win ? 8px : 6px;
+            padding-bottom: Style.is_win ? 8px : 6px;
             spacing: 8px;
 
-            Text { text: "Status:"; vertical-alignment: center; }
+            if Style.is_win && !root.status_error: VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: root.operation_busy ? Style.accent : Style.success;
+                }
+            }
+            if !Style.is_win: Text { text: "Status:"; vertical-alignment: center; }
             if !root.status_error: Text {
                 text: root.status_text;
+                font-size: Style.is_win ? 12px : 13px;
+                color: Style.is_win ? (root.operation_busy ? Palette.foreground : Style.secondary) : Palette.foreground;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
+                overflow: elide;
             }
             // Error: red, clickable → Log (where the detail was logged).
             if root.status_error: TouchArea {
@@ -739,9 +771,10 @@ export component MainWindow inherits Window {
                 HorizontalLayout {
                     alignment: start;
                     spacing: 6px;
-                    Icon { source: @image-url("icons/warning.svg"); colorize: Style.error; }
+                    Icon { icon: Icons.warning; colorize: Style.error; size: 15px; }
                     ErrorText {
                         text: root.status_text;
+                        font-size: Style.is_win ? 12px : 13px;
                         vertical-alignment: center;
                     }
                 }
@@ -750,7 +783,12 @@ export component MainWindow inherits Window {
                 text: "Cancel";
                 clicked => { root.cancel_operation_clicked(); }
             }
-            Text { text: root.version_text; vertical-alignment: center; color: Style.secondary; }
+            Text {
+                text: root.version_text;
+                font-size: Style.is_win ? 12px : 13px;
+                vertical-alignment: center;
+                color: Style.secondary;
+            }
             if root.update_available: TextLink {
                 text: "(update)";
                 clicked => { Platform.open-url(root.update_url); }

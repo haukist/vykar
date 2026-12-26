@@ -1,9 +1,10 @@
-import { Icon, Style } from "style.slint";
+import { AppIcon, Icon, Style, HoverSurface } from "style.slint";
+import { Palette } from "std-widgets.slint";
 
 export component TextLink inherits FocusScope {
     in property <string> text;
     in property <bool> truncate;
-    in property <image> trailing_icon;
+    in property <AppIcon> trailing_icon;
     callback clicked();
     horizontal-stretch: 0;
     accessible-role: button;
@@ -17,24 +18,42 @@ export component TextLink inherits FocusScope {
         }
         return reject;
     }
+
+    if Style.is_win && root.enabled: HoverSurface {
+        hover: touch.has-hover;
+        pressed: touch.pressed;
+        radius: 4px;
+    }
+
+    // Visible keyboard focus outline matching Fluent 2 FocusVisual.
+    if Style.is_win && root.enabled && root.has-focus: Rectangle {
+        border-radius: 4px;
+        border-width: 2px;
+        border-color: Palette.foreground;
+    }
+
     // Let the label supply the link's natural width, including in a row
     // where a sibling stretches to fill the remaining space.
     HorizontalLayout {
+        padding-left: Style.is_win ? 4px : 0px;
+        padding-right: Style.is_win ? 4px : 0px;
+        padding-top: Style.is_win ? 2px : 0px;
+        padding-bottom: Style.is_win ? 2px : 0px;
         spacing: 4px;
         Text {
             text: root.text;
-            horizontal-alignment: root.trailing_icon.width > 0 ? right : left;
+            horizontal-alignment: (root.trailing_icon.glyph != "" || root.trailing_icon.image.width > 0) ? right : left;
             color: root.enabled ? Style.link : Style.secondary;
             overflow: root.truncate ? elide : clip;
             vertical-alignment: center;
-            opacity: touch.has-hover ? 0.8 : 1;
-            font-weight: root.enabled && root.has-focus ? 700 : 400;
+            opacity: touch.has-hover ? 0.85 : 1;
+            font-weight: root.enabled && root.has-focus ? Style.semibold : 400;
         }
-        if root.trailing_icon.width > 0: Icon {
-            source: root.trailing_icon;
-            width: 16px;
+        if root.trailing_icon.glyph != "" || root.trailing_icon.image.width > 0: Icon {
+            icon: root.trailing_icon;
+            size: Style.is_win ? 12px : 16px;
             colorize: root.enabled ? Style.link : Style.secondary;
-            opacity: touch.has-hover ? 0.8 : 1;
+            opacity: touch.has-hover ? 0.85 : 1;
         }
     }
     touch := TouchArea {

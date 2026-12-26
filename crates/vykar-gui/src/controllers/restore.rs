@@ -8,6 +8,7 @@ use super::{LazyWindow, pick_folder};
 use crate::dialog::dialog_text;
 use crate::file_tree::FileTree;
 use crate::messages::AppCommand;
+use crate::windows_theme;
 use crate::{RestoreWindow, TreeRowData};
 
 thread_local! {
@@ -21,6 +22,7 @@ fn ensure_window(app_tx: &Sender<AppCommand>) -> Option<RestoreWindow> {
     RESTORE_HANDLE.with(|handle| {
         handle.ensure(|| {
             let rw = RestoreWindow::new().ok()?;
+            windows_theme::configure_window(&rw);
             wire_callbacks(&rw, app_tx.clone());
             Some(rw)
         })
@@ -40,7 +42,7 @@ pub(crate) fn open(tx: &Sender<AppCommand>, repo_name: String, snapshot_name: St
     rw.set_snapshot_name(snapshot_name.clone().into());
     rw.set_repo_name(repo_name.clone().into());
     rw.set_status_text("Loading contents…".into());
-    let _ = rw.show();
+    let _ = windows_theme::show_window(&rw);
     let _ = tx.send(AppCommand::FetchSnapshotContents {
         repo_name,
         snapshot_name,

@@ -193,7 +193,7 @@ fn handle_quit(ctx: &EventCtx) {
 
 /// Show the main window if hidden and bring it to the front.
 pub(crate) fn raise_main_window(ui: &MainWindow) {
-    let _ = ui.show();
+    let _ = crate::windows_theme::show_window(ui);
     #[cfg(target_os = "macos")]
     {
         use objc2::MainThreadMarker;

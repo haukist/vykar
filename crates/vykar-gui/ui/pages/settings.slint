@@ -1,6 +1,42 @@
-import { PageTitle, SectionCard, Style, Hint, PageFrame } from "../components/style.slint";
+import { PageTitle, SectionCard, Style, Icons, Hint, Note, Divider, PageFrame } from "../components/style.slint";
 import { Page, Pages } from "../components/types.slint";
-import { CheckBox } from "std-widgets.slint";
+import { Switch } from "std-widgets.slint";
+
+component SettingToggleRow inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> description;
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+
+    spacing: 16px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 2px;
+        Text {
+            text: root.title;
+            font-weight: Style.semibold;
+            wrap: word-wrap;
+        }
+        if root.description != "": Note {
+            text: root.description;
+        }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        Switch {
+            checked <=> root.checked;
+            enabled: root.enabled;
+            accessible-label: root.title;
+            toggled => { root.toggled(self.checked); }
+        }
+    }
+}
 
 export component SettingsPage inherits Rectangle {
     in-out property <bool> start_at_login;
@@ -15,43 +51,42 @@ export component SettingsPage inherits Rectangle {
 
     PageFrame {
         PageTitle { text: Pages.name(Page.settings); }
-        Text { text: "Changes take effect immediately."; color: Style.secondary; }
+        Hint { text: "Changes take effect immediately."; }
         SectionCard {
             title: "Startup";
-            icon: @image-url("../icons/settings.svg");
+            icon: Icons.settings;
             vertical-stretch: 0;
-            CheckBox {
-                text: "Start at login";
+            SettingToggleRow {
+                title: "Start at login";
+                description: root.start_at_login
+                    ? (Platform.os == OperatingSystemType.linux
+                        ? "Starting at login always opens Vykar in the background. Requires a system tray."
+                        : "Starting at login always opens Vykar in the background.")
+                    : "Launch Vykar automatically when you sign in.";
                 checked <=> root.start_at_login;
-                toggled => { root.start_at_login_toggled(self.checked); }
+                toggled(c) => { root.start_at_login_toggled(c); }
             }
-            CheckBox {
-                text: "Start in background (tray only)";
+            Divider { }
+            SettingToggleRow {
+                title: "Start in background (tray only)";
+                description: "Keep the main window hidden on launch and run in the system tray.";
                 checked <=> root.start_in_background;
                 enabled: root.start_in_background_enabled;
-                toggled => { root.start_in_background_toggled(self.checked); }
-            }
-            if root.start_at_login: Hint {
-                text: "Starting at login always opens Vykar in the background.";
-            }
-            if root.start_at_login && Platform.os == OperatingSystemType.linux: Hint {
-                text: "Requires a system tray. Without one, the window opens instead.";
+                toggled(c) => { root.start_in_background_toggled(c); }
             }
         }
         SectionCard {
             title: "Updates";
-            icon: @image-url("../icons/settings.svg");
+            icon: Icons.settings;
             vertical-stretch: 0;
-            CheckBox {
-                text: "Check for updates on startup";
-                checked <=> root.check_for_updates;
-                enabled: root.check_for_updates_enabled;
-                toggled => { root.check_for_updates_toggled(self.checked); }
-            }
-            Hint {
-                text: root.check_for_updates_enabled
+            SettingToggleRow {
+                title: "Check for updates on startup";
+                description: root.check_for_updates_enabled
                     ? "Checks GitHub Releases once at startup (sends app version only)."
                     : "Disabled by VYKAR_NO_UPDATE_CHECK environment variable.";
+                checked <=> root.check_for_updates;
+                enabled: root.check_for_updates_enabled;
+                toggled(c) => { root.check_for_updates_toggled(c); }
             }
         }
         Rectangle { vertical-stretch: 1; }

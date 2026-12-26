@@ -1,5 +1,5 @@
 import { TextLink } from "text_link.slint";
-import { Badge, Divider, Note, Style } from "style.slint";
+import { Badge, Divider, Icons, Note, Style } from "style.slint";
 
 // The page owns the open row. Closing an editor never changes its draft.
 export component SettingRow inherits VerticalLayout {
@@ -29,7 +29,7 @@ export component SettingRow inherits VerticalLayout {
     HorizontalLayout {
         spacing: 6px;
         min-height: 32px;
-        Text { text: root.title; width: Style.label_width; wrap: word-wrap; font-weight: 700; vertical-alignment: center; }
+        Text { text: root.title; width: Style.label_width; wrap: word-wrap; font-weight: Style.semibold; vertical-alignment: center; }
         HorizontalLayout {
             spacing: 4px;
             horizontal-stretch: 1;
@@ -57,7 +57,7 @@ export component SettingRow inherits VerticalLayout {
             width: 100px;
             min-height: 32px;
             text: root.expanded ? "Collapse" : !root.editable ? "View" : root.offer_customize ? "Customize" : "Edit";
-            trailing_icon: root.expanded ? @image-url("../icons/chevron-down.svg") : @image-url("../icons/chevron-right.svg");
+            trailing_icon: root.expanded ? Icons.chevron_down : Icons.chevron_right;
             accessible-label: self.text + " " + root.title;
             clicked => {
                 if (!root.expanded && root.offer_customize) { root.customize(); }

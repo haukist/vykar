@@ -1,5 +1,5 @@
 import { TextLink } from "../components/text_link.slint";
-import { Style, PageTitle, SectionCard, ContentCard, StripedRow, Hint, Note, PageFrame } from "../components/style.slint";
+import { Style, Icons, PageTitle, SectionCard, ContentCard, StripedRow, Hint, Note, PageFrame } from "../components/style.slint";
 import { HorizontalBox, Button, LineEdit, ScrollView } from "std-widgets.slint";
 import { FindSnapshotGroup, Page, Pages } from "../components/types.slint";
 
@@ -29,7 +29,7 @@ export component FindPage inherits Rectangle {
 
         SectionCard {
             title: "File name";
-            icon: @image-url("../icons/search.svg");
+            icon: Icons.search;
             HorizontalLayout {
                 spacing: 8px;
                 LineEdit {
@@ -74,23 +74,23 @@ export component FindPage inherits Rectangle {
                     spacing: 8px;
                     Text {
                         text: "Path";
-                        font-weight: 700;
+                        font-weight: Style.semibold;
                         horizontal-stretch: 1;
                     }
                     Text {
                         text: "Modified";
-                        font-weight: 700;
+                        font-weight: Style.semibold;
                         width: root.col_modified_width;
                     }
                     Text {
                         text: "Size";
-                        font-weight: 700;
+                        font-weight: Style.semibold;
                         width: root.col_size_width;
                         horizontal-alignment: right;
                     }
                     Text {
                         text: "Status";
-                        font-weight: 700;
+                        font-weight: Style.semibold;
                         width: root.col_status_width;
                     }
                 }
@@ -113,7 +113,7 @@ export component FindPage inherits Rectangle {
                             Text {
                                 text: "Snapshot " + group.snapshot_id + " — " + group.snapshot_time
                                     + " (" + group.row_count + " match" + (group.row_count == 1 ? "" : "es") + ")";
-                                font-weight: 700;
+                                font-weight: Style.semibold;
                                 horizontal-stretch: 1;
                                 vertical-alignment: center;
                                 overflow: elide;
@@ -135,7 +135,7 @@ export component FindPage inherits Rectangle {
                                 spacing: 8px;
                                 Text {
                                     text: row[0].text;
-                                    font-family: "monospace";
+                                    font-family: Style.mono_font;
                                     horizontal-stretch: 1;
                                     overflow: elide;
                                     vertical-alignment: center;
